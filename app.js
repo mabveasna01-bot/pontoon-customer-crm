@@ -273,7 +273,7 @@ async function loadBookings(){
   const {data,error}=await db.from("vip_bookings").select("*").order("created_at",{ascending:false}).limit(300);
   if(error){box.textContent=error.message;return}
   if(!data?.length){box.innerHTML="<div class='empty'>No booking records found.</div>";return}
-  box.innerHTML=`<table><thead><tr><th>Booking ID</th><th>Customer</th><th>Date</th><th>Club</th><th>Type</th><th>Guests</th><th>Status</th></tr></thead><tbody>${data.map(x=>`<tr><td>${esc(x.booking_id||"—")}</td><td><b>${esc(x.customer_name)}</b><div class="muted">${esc(x.phone)}</div></td><td>${esc(x.event_date)}</td><td>${esc(x.venue||"Pontoon Club")}</td><td>${esc(x.booking_type)}</td><td>${Number(x.guest_count||0)}</td><td>${esc(x.status)}</td></tr>`).join("")}</tbody></table>`;
+  box.innerHTML=`<table><thead><tr><th>Booking ID</th><th>Customer</th><th>Date</th><th>Club</th><th>Type</th><th>Table / Sofa No.</th><th>Guests</th><th>Status</th></tr></thead><tbody>${data.map(x=>`<tr><td>${esc(x.booking_id||"—")}</td><td><b>${esc(x.customer_name)}</b><div class="muted">${esc(x.phone)}</div></td><td>${esc(x.event_date)}</td><td>${esc(x.venue||"Pontoon Club")}</td><td>${esc(x.booking_type)}</td><td><b>${esc(x.table_number||"Not assigned")}</b></td><td>${Number(x.guest_count||0)}</td><td>${esc(x.status)}</td></tr>`).join("")}</tbody></table>`;
 }
 $("refreshBookings").addEventListener("click",loadBookings);
 $("bookingForm").addEventListener("submit",async e=>{
