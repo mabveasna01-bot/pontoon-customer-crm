@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101d32"><title>Pontoon Customer CRM</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Pontoon CRM"><span class="brand-mark">P</span><span><b>PONTOON</b><small>CUSTOMER RELATIONSHIP MANAGEMENT</small></span></a>
+    <div class="top-actions"><span id="headerUser" class="muted"></span><button id="logoutBtn" class="btn btn-outline hidden">Sign out</button></div>
+  </header>
+  <section id="setupNotice" class="notice hidden"><b>Supabase connection not configured.</b><p>Check the project URL and public key in <code>app.js</code>.</p></section>
+
+  <section id="authView" class="auth-wrap">
+    <div class="auth-art">
+      <div class="hero-brand"><img src="assets/pontoon-logo.webp" alt="Pontoon Club logo"><span class="hero-sub">CLUB · PULSE · VIBE</span></div>
+      <span class="eyebrow">CUSTOMER RELATIONSHIP MANAGEMENT</span>
+      <h1>Every visit.<br><em>Every connection.</em></h1>
+      <p>Know your guests, understand their preferences and build stronger customer loyalty across all three venues.</p>
+      <div class="auth-points"><span>Customer profiles</span><span>Visit tracking</span><span>Management insights</span></div>
+    </div>
+    <div class="auth-card">
+      <div class="auth-switch"><button class="auth-tab active" data-auth-tab="login">Login</button><button class="auth-tab" data-auth-tab="register">Create account</button></div>
+      <form id="loginForm" class="auth-form"><h2>Welcome back</h2><p class="muted">Sign in with your staff account.</p>
+        <label>Email address<input id="loginEmail" type="email" autocomplete="username" required></label>
+        <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+        <button class="btn btn-primary" type="submit">Sign in</button><button id="forgotPasswordBtn" class="text-btn" type="button">Forgot password?</button><p id="loginMessage" class="message"></p>
+      </form>
+      <form id="registerForm" class="auth-form hidden"><h2>Create staff account</h2><p class="muted">Register using your staff details.</p>
+        <label>Full name<input id="registerName" required maxlength="100"></label><label>Staff ID<input id="registerStaffId" required maxlength="40"></label>
+        <label>Email<input id="registerEmail" type="email" required></label><label>Password<input id="registerPassword" type="password" minlength="8" required></label>
+        <label>Confirm password<input id="registerConfirm" type="password" minlength="8" required></label>
+        <button class="btn btn-primary" type="submit">Create account</button><p class="fine-print">New accounts are assigned the Staff role. Management access must be granted by an administrator.</p><p id="registerMessage" class="message"></p>
+      </form>
+    </div>
+  </section>
+
+  <section id="appView" class="hidden">
+    <div class="page-heading"><div><span class="eyebrow">PONTOON CUSTOMER INTELLIGENCE</span><h1 id="pageTitle">Management Overview</h1><p id="welcomeLine" class="muted"></p></div><span id="roleBadge" class="role-badge">STAFF</span></div>
+    <nav class="main-nav">
+      <button class="nav-btn active" data-page="overview">Overview</button>
+      <button class="nav-btn" data-page="customers">Customer Database</button>
+      <button class="nav-btn" data-page="visits">Record Visit</button>
+      <button class="nav-btn" data-page="bookings">VIP Bookings</button>
+      <button class="nav-btn manager-only hidden" data-page="bans">Ban & Incident Review</button>
+      <button class="nav-btn manager-only hidden" data-page="staff">Staff Accounts</button>
+    </nav>
+
+    <section id="page-overview" class="page">
+      <div class="filter-strip"><label>Club<select id="dashboardVenue"><option value="">All clubs</option><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></label><label>Period<select id="dashboardPeriod"><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="all">All time</option></select></label><button id="refreshDashboard" class="btn btn-outline">Refresh data</button></div>
+      <div class="stat-grid">
+        <article class="stat-card"><span>Total registered customers</span><strong id="statCustomers">—</strong><small>Unique customer profiles</small></article>
+        <article class="stat-card"><span>Club visits</span><strong id="statVisits">—</strong><small id="visitsPeriodLabel">Selected period</small></article>
+        <article class="stat-card"><span>Returning customers</span><strong id="statReturning">—</strong><small>Customers with 2+ recorded visits</small></article>
+        <article class="stat-card"><span>Average spend / visit</span><strong id="statAverage">$—</strong><small>Recorded customer spending</small></article>
+      </div>
+      <div class="dashboard-grid">
+        <section class="panel"><div class="section-head"><div><h2>Top 3 loyal customers</h2><p class="muted small">Ranked by total recorded visits</p></div><span class="insight-tag">LOYALTY</span></div><div id="topCustomers" class="rank-list"><p class="muted">Loading…</p></div></section>
+        <section class="panel"><div class="section-head"><div><h2>Customer activity</h2><p class="muted small">New and returning visit activity</p></div></div><div class="metric-rows" id="activityMetrics"></div></section>
+      </div>
+      <div class="dashboard-grid">
+        <section class="panel"><div class="section-head"><div><h2>Customer category mix</h2><p class="muted small">Distribution of customer segments</p></div></div><div id="categoryMetrics" class="metric-rows"></div></section>
+        <section class="panel"><div class="section-head"><div><h2>Customer preferences</h2><p class="muted small">Most selected music and service preferences</p></div></div><div id="preferenceMetrics" class="metric-rows"></div></section>
+      </div>
+      <div class="panel manager-only hidden"><div class="section-head"><div><h2>Customer risk overview</h2><p class="muted small">Management-only incident and ban indicators.</p></div><button class="table-action" data-go="bans">Review cases →</button></div><div class="risk-stats"><div><small>Pending incident reviews</small><b id="pendingBanCount">—</b></div><div><small>Currently active bans</small><b id="activeBanCount">—</b></div></div></div>
+      <div class="panel"><div class="section-head"><div><h2>Management watchlist</h2><p class="muted small">Operational indicators worth reviewing regularly</p></div></div><div class="watch-grid">
+        <div><b>Visit frequency</b><span>Identify customers whose visits are increasing or declining.</span></div>
+        <div><b>Average spend</b><span>Compare spend per visit and total lifetime value.</span></div>
+        <div><b>Customer retention</b><span>Track first-time visitors who return within 30 days.</span></div>
+        <div><b>Staff acquisition</b><span>Review how many new customers each staff member registers.</span></div>
+        <div><b>Birthday opportunities</b><span>Prepare birthday offers and VIP invitations.</span></div>
+        <div><b>Service feedback</b><span>Monitor complaints, preferences and special requests.</span></div>
+      </div></div>
+    </section>
+
+    <section id="page-customers" class="page hidden">
+      <div class="panel"><div class="section-head responsive-head"><div><h2>Customer database</h2><p id="customerScope" class="muted small"></p></div><button id="showCustomerForm" class="btn btn-primary">＋ Register new customer</button></div>
+        <div class="toolbar"><input id="customerSearch" type="search" placeholder="Search customer name, ID or contact"><select id="venueFilter"><option value="">All clubs</option><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></div><div id="customerList" class="table-wrap"></div>
+      </div>
+      <div id="customerEditor" class="panel hidden"><div class="section-head"><div><h2 id="customerFormTitle">Customer registration</h2><p class="muted small">Complete the customer profile and submit.</p></div><button id="closeCustomerForm" class="btn btn-outline">Close</button></div>
+        <form id="customerForm" class="form-grid">
+          <input id="customerId" type="hidden">
+          <label>Customer ID <input id="customerCode" readonly placeholder="Generated automatically"></label>
+          <label>Full name *<input id="customerName" required maxlength="120"></label>
+          <label>Contact / WhatsApp *<input id="customerPhone" required maxlength="40"></label>
+          <label>Age<input id="customerAge" type="number" min="18" max="110" placeholder="18+" required></label>
+          <label>Nationality<input id="customerNationality" maxlength="80" required></label>
+          <label>Occupation<input id="customerOccupation" maxlength="100" required></label>
+          <label>Preferred music<select id="customerMusic" required><option value="">Select preference</option><option>Hip Hop</option><option>Afrobeat</option><option>EDM</option><option>House / Tech House</option><option>Techno</option><option>R&B</option><option>Commercial / Top 40</option><option>Mixed</option><option>Other</option></select></label>
+          <label>Preferred service<select id="customerService" required><option value="">Select preference</option><option>VIP Sofa / Table</option><option>Stand Table</option><option>Bar Service</option><option>Bottle Service</option><option>Cocktails</option><option>Food & Beverage</option><option>Private Event</option><option>Other</option></select></label>
+          <label>Social media platform<input id="customerSocial" maxlength="120" placeholder="Facebook / Instagram / TikTok"></label>
+          <label>Social media account<input id="customerSocialAccount" maxlength="160" placeholder="@username or profile link"></label>
+          <label>Club *<select id="customerVenue" required><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></label>
+          <label>Customer category<select id="customerCategory" required><option value="">Select category</option><option>VIP</option><option>Regular</option><option>New</option><option>High Spender</option><option>Influencer</option><option>Corporate</option><option>Guest / Walk-in</option></select></label>
+          <label>Customer source<select id="customerSource"><option value="">Select source</option><option>PR</option><option>Referral</option><option>Walk-in</option><option>Social media</option><option>Event</option><option>Other</option></select></label>
+          <label>Birthday (optional)<input id="customerBirthday" type="date"></label>
+          <label class="full">Preferred service details / notes<textarea id="customerNotes" rows="3" placeholder="Favorite drinks, table preference, service requests or useful notes"></textarea></label>
+          <div class="calculated-note full">Visit Frequency and Average Spending are calculated automatically from visit and spending records. Staff should record each visit and spending transaction rather than estimate these figures.</div>
+          <div class="form-actions full"><button class="btn btn-primary" type="submit">Submit customer registration</button><p id="customerMessage" class="message"></p></div>
+        </form>
+      </div>
+      <div id="customerDetail" class="panel hidden"><div class="section-head responsive-head"><div><h2 id="detailName">Customer details</h2><p id="detailMeta" class="muted small"></p></div><div class="button-row"><button id="editCustomerBtn" class="btn btn-outline">Edit profile</button><button id="closeDetailBtn" class="btn btn-outline">Close</button></div></div>
+        <div class="customer-photo-panel">
+          <img id="customerPhotoPreview" class="customer-photo-preview" alt="Customer profile photo" src="" hidden>
+          <div class="customer-photo-controls">
+            <label>Customer profile photo
+              <input id="customerPhotoInput" type="file" accept="image/jpeg,image/png,image/webp">
+            </label>
+            <button id="uploadCustomerPhotoBtn" class="btn btn-primary" type="button">Upload / Update Photo</button>
+            <p class="fine-print">JPG, PNG or WebP · Maximum 5 MB. Only signed-in staff can view and upload customer photos.</p>
+            <p id="customerPhotoMessage" class="message"></p>
+          </div>
+        </div>
+        <div class="detail-stats"><div><small>Visit frequency</small><b id="detailVisits">0 visits</b></div><div><small>Average spending / visit</small><b id="detailAverage">$0.00</b></div><div><small>Total spending</small><b id="detailSpending">$0.00</b></div></div>
+        <div id="detailFields" class="profile-grid"></div>
+        <div class="panel incident-panel"><div class="section-head"><div><h3>Report customer incident / request a ban review</h3><p class="muted small">Record facts, evidence and witnesses. Management must approve any ban.</p></div></div>
+          <form id="incidentForm" class="form-grid">
+            <label>Incident date & time<input id="incidentDate" type="datetime-local" required></label>
+            <label>Incident type<select id="incidentType" required><option value="">Select incident</option><option>Physical fight / violence</option><option>Threatening or abusive behaviour</option><option>Harassment / misconduct</option><option>Property damage</option><option>Refusal to pay / fraud</option><option>Drug-related incident</option><option>Repeated rule violation</option><option>Other</option></select></label>
+            <label>Severity<select id="incidentSeverity" required><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></label>
+            <label>Requested action<select id="incidentAction"><option>Warning only</option><option>Temporary ban</option><option>Permanent ban review</option></select></label>
+            <label class="full">Incident description *<textarea id="incidentDescription" rows="3" required maxlength="2000" placeholder="Describe what happened objectively, including staff response."></textarea></label>
+            <label class="full">Evidence / witness details<textarea id="incidentEvidence" rows="2" maxlength="1500" placeholder="CCTV reference, photo, witness name, incident report number (do not upload sensitive material here)."></textarea></label>
+            <div class="form-actions full"><button class="btn btn-primary" type="submit">Submit incident report</button><p id="incidentMessage" class="message"></p></div>
+          </form>
+          <div id="customerBanStatus" class="ban-status"></div>
+        </div>
+        <div class="detail-grid">
+          <form id="visitForm" class="sub-panel"><h3>Record this customer's visit</h3><label>Visit date<input id="visitDate" type="date" required></label><label>Club<select id="visitVenue"><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></label><label>Guest count<input id="visitGuests" type="number" min="1" value="1" required></label><label>Visit notes<input id="visitNotes" maxlength="500" placeholder="Optional"></label><button class="btn btn-primary" type="submit">Submit visit</button><p id="visitMessage" class="message"></p></form>
+          <form id="spendingForm" class="sub-panel"><h3>Record customer spending</h3><label>Visit date<input id="spendDate" type="date" required></label><label>Club<select id="spendVenue"><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></label><label>Amount (USD)<input id="spendAmount" type="number" min="0" step="0.01" required></label><label>Category<select id="spendCategory"><option>bar</option><option>VIP booking</option><option>food</option><option>other</option></select></label><label>Description<input id="spendDescription" maxlength="200"></label><button class="btn btn-primary" type="submit">Submit spending</button><p id="spendMessage" class="message"></p></form>
+        </div>
+        <div class="history-grid"><div><h3>Visit history</h3><div id="visitHistory" class="history-list"></div></div><div><h3>Spending history</h3><div id="spendingHistory" class="history-list"></div></div></div>
+      </div>
+    </section>
+
+    <section id="page-visits" class="page hidden"><div class="panel"><div class="section-head"><div><h2>Returning customer check-in</h2><p class="muted small">Search first. If the customer already exists, open the profile and record a new visit. Do not register them again.</p></div></div>
+      <div class="search-large"><input id="returningSearch" type="search" placeholder="Search by customer name, Customer ID or contact"><button id="returningSearchBtn" class="btn btn-primary">Search customer</button></div>
+      <div id="returningResults" class="returning-results"><div class="empty">Search for a customer to view their registered information.</div></div>
+    </div></section>
+
+    <section id="page-bookings" class="page hidden"><div class="panel"><div class="section-head"><div><h2>VIP Booking Management</h2><p class="muted small">Existing booking workflow.</p></div><button id="refreshBookings" class="btn btn-outline">Refresh</button></div>
+      <form id="bookingForm" class="form-grid"><label>Customer name *<input id="bookingCustomer" required></label><label>Phone *<input id="bookingPhone" required></label><label>Club<select id="bookingVenue"><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></label><label>Event date *<input id="bookingDate" type="date" required></label><label>Booking time<input id="bookingTime" type="time" value="21:00"></label><label>Booking type<select id="bookingType"><option>VIP Sofa</option><option>VIP Table</option><option>Stand Table</option><option>Private Area</option></select></label><label>Table number<input id="bookingTable"></label><label>Guest count<input id="bookingGuests" type="number" min="1" value="5" required></label><label>Minimum spend ($)<input id="bookingMinimum" type="number" min="0" step=".01" value="0" required></label><label>Deposit ($)<input id="bookingDeposit" type="number" min="0" step=".01" value="0" required></label><label class="full">Special requests<textarea id="bookingRequests"></textarea></label><div class="form-actions full"><button class="btn btn-primary" type="submit">Submit booking</button><p id="bookingMessage" class="message"></p></div></form></div><div class="panel"><h2>Booking records</h2><div id="bookingList" class="table-wrap"></div></div></section>
+
+    <section id="page-bans" class="page hidden">
+      <div class="panel"><div class="section-head"><div><h2>Customer incident & ban review</h2><p class="muted small">Management reviews reports and makes the final ban decision. Keep decisions factual, proportionate and documented.</p></div><button id="refreshBans" class="btn btn-outline">Refresh</button></div><div id="banCasesList" class="table-wrap"></div></div>
+    </section>
+    <section id="page-staff" class="page hidden"><div class="panel"><div class="section-head"><div><h2>Staff accounts</h2><p class="muted small">Management-only account controls.</p></div><button id="refreshStaff" class="btn btn-outline">Refresh</button></div><div id="staffList" class="table-wrap"></div></div></section>
+  </section>
+  <footer>Private internal system · Pontoon Club · Pontoon Pulse · Vibe Club</footer>
+</main>
+</body></html>

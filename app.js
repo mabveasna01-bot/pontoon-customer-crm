@@ -1,0 +1,296 @@
+// PONTOON CUSTOMER CRM — Supabase client-side app.
+// Only the Supabase publishable/anon key belongs in browser code. Never use service_role here.
+const SUPABASE_URL = "https://fiwsdmjnqsrfuxdaifnb.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_nhugfJnotvP1aY9kvGBKIw_M-hkRW-M";
+const $ = id => document.getElementById(id);
+const db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let currentUser=null, profile=null, selectedCustomer=null;
+const isManager=()=>!!profile&&["supervisor","admin"].includes(profile.role);
+const today=()=>new Date().toISOString().slice(0,10);
+const money=n=>"$"+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dateAgo=days=>{const d=new Date();d.setDate(d.getDate()-days);return d.toISOString().slice(0,10)};
+function say(id,msg,error=false){const el=$(id);if(el){el.textContent=msg;el.classList.toggle("error",error)}}
+if(!db)$("setupNotice").classList.remove("hidden");
+["visitDate","spendDate","bookingDate"].forEach(id=>$(id).value=today());
+
+function authTab(which){document.querySelectorAll(".auth-tab").forEach(b=>b.classList.toggle("active",b.dataset.authTab===which));$("loginForm").classList.toggle("hidden",which!=="login");$("registerForm").classList.toggle("hidden",which!=="register")}
+document.querySelectorAll(".auth-tab").forEach(b=>b.addEventListener("click",()=>authTab(b.dataset.authTab)));
+
+async function loadProfile(){
+  const {data,error}=await db.from("profiles").select("id,full_name,staff_id,email,role,active").eq("id",currentUser.id).single();
+  if(error||!data)throw new Error("Staff profile not found. Contact management.");
+  if(data.active!==true)throw new Error("Your staff account is inactive. Contact management.");
+  if(!["staff","supervisor","admin"].includes(data.role))throw new Error("Invalid staff role.");
+  profile=data;
+}
+function showApp(){
+  $("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");
+  $("headerUser").textContent=profile.full_name||currentUser.email;$("welcomeLine").textContent=`Signed in as ${profile.full_name||currentUser.email}`;$("roleBadge").textContent=profile.role.toUpperCase();
+  document.querySelectorAll(".manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
+  $("customerScope").textContent=isManager()?"Management view: all customers allowed by policy.":"Staff view: customers assigned to your account.";
+  goPage("overview");
+}
+function goPage(page){
+  document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));$("page-"+page)?.classList.remove("hidden");
+  document.querySelectorAll(".nav-btn").forEach(x=>x.classList.toggle("active",x.dataset.page===page));
+  $("pageTitle").textContent=({overview:"Management Overview",customers:"Customer Database",visits:"Returning Customer Check-in",bookings:"VIP Bookings",bans:"Customer Incident & Ban Review",staff:"Staff Accounts"})[page]||"Overview";
+  if(page==="overview")loadDashboard();if(page==="customers")loadCustomers();if(page==="bookings")loadBookings();if(page==="bans"&&isManager())loadBanCases();if(page==="staff"&&isManager())loadStaff();
+}
+document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.page)));
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.go)));
+
+$("registerForm").addEventListener("submit",async e=>{
+  e.preventDefault();const password=$("registerPassword").value;if(password!==$("registerConfirm").value){say("registerMessage","Passwords do not match.",true);return}
+  say("registerMessage","Creating account…");
+  const {data,error}=await db.auth.signUp({email:$("registerEmail").value.trim().toLowerCase(),password,options:{data:{full_name:$("registerName").value.trim(),staff_id:$("registerStaffId").value.trim()}}});
+  if(error){say("registerMessage",error.message,true);return}
+  if(data.session){currentUser=data.user;try{await loadProfile();showApp()}catch(err){say("registerMessage",err.message,true)}}
+  else{say("registerMessage","Account created. Verify your email if confirmation is enabled, then log in.");authTab("login")}
+});
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();say("loginMessage","Signing in…");
+  const {data,error}=await db.auth.signInWithPassword({email:$("loginEmail").value.trim().toLowerCase(),password:$("loginPassword").value});
+  if(error){say("loginMessage",error.message,true);return}currentUser=data.user;
+  try{await loadProfile();showApp()}catch(err){await db.auth.signOut();currentUser=null;say("loginMessage",err.message,true)}
+});
+$("forgotPasswordBtn").addEventListener("click",async()=>{const email=$("loginEmail").value.trim();if(!email){say("loginMessage","Enter your email first.",true);return}const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.href});say("loginMessage",error?error.message:"If this email is registered, a reset link will be sent.",!!error)});
+$("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();location.reload()});
+
+async function loadDashboard(){
+  const venue=$("dashboardVenue").value,period=$("dashboardPeriod").value;
+  const since=period==="all"?null:dateAgo(Number(period));
+  let cq=db.from("customers").select("*").order("created_at",{ascending:false}).limit(5000);
+  let vq=db.from("customer_visits").select("*").order("visit_date",{ascending:false}).limit(10000);
+  let sq=db.from("customer_spending").select("*").limit(10000);
+  if(venue){cq=cq.eq("venue",venue);vq=vq.eq("venue",venue);sq=sq.eq("venue",venue)}
+  const [cr,vr,sr]=await Promise.all([cq,vq,sq]);
+  const error=cr.error||vr.error||sr.error;
+  if(error){$("topCustomers").textContent="Dashboard data error: "+error.message;return}
+  const customers=cr.data||[],allVisits=vr.data||[],spend=sr.data||[];
+  if(isManager()){
+    const {data:cases}=await db.from("customer_ban_cases").select("status,ban_start,ban_end");
+    const now=new Date().toISOString(),rows=cases||[];
+    $("pendingBanCount").textContent=rows.filter(x=>x.status==="pending").length;
+    $("activeBanCount").textContent=rows.filter(x=>x.status==="banned"&&x.ban_start<=now&&(!x.ban_end||x.ban_end>now)).length;
+  }
+  const periodVisits=since?allVisits.filter(v=>v.visit_date>=since):allVisits;
+  const periodCustomerIds=new Set(periodVisits.map(v=>v.customer_id));
+  const visitsByCustomer=new Map();
+  allVisits.forEach(v=>visitsByCustomer.set(v.customer_id,(visitsByCustomer.get(v.customer_id)||0)+1));
+  const returning=[...visitsByCustomer.values()].filter(n=>n>=2).length;
+  const totalSpend=spend.reduce((n,x)=>n+Number(x.amount||0),0);
+  $("statCustomers").textContent=customers.length.toLocaleString();
+  $("statVisits").textContent=periodVisits.length.toLocaleString();
+  $("statReturning").textContent=returning.toLocaleString();
+  $("statAverage").textContent=money(allVisits.length?totalSpend/allVisits.length:0);
+  $("visitsPeriodLabel").textContent=since?`From ${since} · ${periodCustomerIds.size} unique visitors`:`All time · ${periodCustomerIds.size} unique visitors`;
+  const byId=new Map(customers.map(c=>[c.id,c]));
+  const top=[...visitsByCustomer.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
+  $("topCustomers").innerHTML=top.length?top.map(([id,count],i)=>{const c=byId.get(id);return `<div class="rank-row"><span class="rank-number">${i+1}</span><div class="rank-info"><b>${esc(c?.full_name||"Customer")}</b><small>${esc(c?.customer_code||"")} · ${esc(c?.venue||"")}</small></div><strong>${count} visits</strong></div>`}).join(""):"<div class='empty'>No visit records yet. Start recording customer visits.</div>";
+  const newCustomers=customers.filter(c=>since&&c.created_at?.slice(0,10)>=since).length;
+  const firstTime=periodVisits.filter(v=>visitsByCustomer.get(v.customer_id)===1).length;
+  const unique=periodCustomerIds.size;
+  $("activityMetrics").innerHTML=metricRow("Unique visitors",unique)+metricRow("New profiles",newCustomers)+metricRow("First recorded visits",firstTime)+metricRow("Repeat visits",Math.max(0,periodVisits.length-firstTime));
+  const cats=countBy(customers,"customer_category");
+  $("categoryMetrics").innerHTML=cats.length?cats.map(x=>metricRow(x[0],x[1])).join(""):"<p class='muted small'>No category data.</p>";
+  const music=countBy(customers,"preferred_music").slice(0,4),services=countBy(customers,"preferred_service").slice(0,4);
+  $("preferenceMetrics").innerHTML=[...music.map(x=>metricRow("Music · "+x[0],x[1])),...services.map(x=>metricRow("Service · "+x[0],x[1]))].join("")||"<p class='muted small'>No preference data.</p>";
+}
+function countBy(rows,key){const m=new Map();rows.forEach(x=>{const k=x[key]||"Not specified";m.set(k,(m.get(k)||0)+1)});return [...m.entries()].sort((a,b)=>b[1]-a[1])}
+function metricRow(label,value){return `<div class="metric-row"><span>${esc(label)}</span><b>${Number(value).toLocaleString()}</b></div>`}
+$("dashboardVenue").addEventListener("change",loadDashboard);$("dashboardPeriod").addEventListener("change",loadDashboard);$("refreshDashboard").addEventListener("click",loadDashboard);
+
+function customerMarkup(c){return `<tr><td><b>${esc(c.customer_code)}</b></td><td><strong>${esc(c.full_name)}</strong><div class="muted">${esc(c.phone)}</div></td><td>${esc(c.venue)}</td><td>${esc(c.customer_category||"—")}</td><td>${esc(c.nationality||"—")}</td><td><button class="table-action" data-customer="${c.id}">View profile</button></td></tr>`}
+async function searchCustomers(term,venue=""){
+  let q=db.from("customers").select("*").order("created_at",{ascending:false}).limit(500);
+  if(venue)q=q.eq("venue",venue);
+  if(term){const t=term.replace(/[,%()]/g," ").trim();q=q.or(`full_name.ilike.%${t}%,phone.ilike.%${t}%,customer_code.ilike.%${t}%`)}
+  return await q;
+}
+async function loadCustomers(){
+  const box=$("customerList");box.innerHTML="<p class='muted'>Loading customer records…</p>";
+  const {data,error}=await searchCustomers($("customerSearch").value.trim(),$("venueFilter").value);
+  if(error){box.textContent=error.message;return}
+  if(!data?.length){box.innerHTML="<div class='empty'>No matching customers. Register a new customer if this is their first visit.</div>";return}
+  box.innerHTML=`<table><thead><tr><th>Customer ID</th><th>Customer</th><th>Club</th><th>Category</th><th>Nationality</th><th></th></tr></thead><tbody>${data.map(customerMarkup).join("")}</tbody></table>`;
+  box.querySelectorAll("[data-customer]").forEach(b=>b.addEventListener("click",()=>openCustomer(b.dataset.customer)));
+}
+$("customerSearch").addEventListener("input",loadCustomers);$("venueFilter").addEventListener("change",loadCustomers);
+$("showCustomerForm").addEventListener("click",()=>{resetCustomerForm();$("customerEditor").classList.remove("hidden");$("customerDetail").classList.add("hidden")});
+$("closeCustomerForm").addEventListener("click",()=>$("customerEditor").classList.add("hidden"));$("closeDetailBtn").addEventListener("click",()=>$("customerDetail").classList.add("hidden"));
+function resetCustomerForm(){ $("customerForm").reset();$("customerId").value="";$("customerCode").value="Generated automatically";$("customerFormTitle").textContent="Customer registration";$("customerMessage").textContent=""; }
+$("customerForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const id=$("customerId").value,phone=$("customerPhone").value.trim();
+  if(!id){
+    const dup=await db.from("customers").select("id,customer_code,full_name").eq("phone",phone).limit(1);
+    if(dup.data?.length){say("customerMessage",`This contact already exists (${dup.data[0].customer_code} · ${dup.data[0].full_name}). Search and open the existing profile instead of registering again.`,true);return}
+  }
+  const payload={full_name:$("customerName").value.trim(),phone,age:Number($("customerAge").value),nationality:$("customerNationality").value.trim(),occupation:$("customerOccupation").value.trim(),preferred_music:$("customerMusic").value,preferred_service:$("customerService").value,social_media:$("customerSocial").value.trim()||null,social_media_account:$("customerSocialAccount").value.trim()||null,venue:$("customerVenue").value,customer_category:$("customerCategory").value,customer_source:$("customerSource").value||null,birthday:$("customerBirthday").value||null};
+  const note=$("customerNotes").value.trim();
+  let result;
+  if(id)result=await db.from("customers").update(payload).eq("id",id);
+  else result=await db.from("customers").insert({...payload,owner_staff_id:currentUser.id,created_by:currentUser.id}).select("id").single();
+  if(result.error){say("customerMessage",result.error.message,true);return}
+  const newId=id||result.data?.id;
+  if(note&&!id){const n=await db.from("customer_notes").insert({customer_id:newId,note,created_by:currentUser.id});if(n.error)say("customerMessage","Customer saved, but note could not be saved: "+n.error.message,true)}
+  say("customerMessage",id?"Customer profile updated.":"Customer registered successfully. Customer ID has been generated.");
+  await loadCustomers();await loadDashboard();
+  if(newId)await openCustomer(newId);
+});
+async function openCustomer(id){
+  const {data,error}=await db.from("customers").select("*").eq("id",id).single();if(error){alert(error.message);return}
+  selectedCustomer=data;$("customerEditor").classList.add("hidden");$("customerDetail").classList.remove("hidden");
+  $("detailName").textContent=data.full_name;$("detailMeta").textContent=`${data.customer_code} · ${data.phone} · ${data.venue}`;
+  $("customerId").value=data.id;$("customerCode").value=data.customer_code;$("customerName").value=data.full_name;$("customerPhone").value=data.phone;$("customerAge").value=data.age??"";
+  $("customerNationality").value=data.nationality||"";$("customerOccupation").value=data.occupation||"";$("customerMusic").value=data.preferred_music||"";$("customerService").value=data.preferred_service||"";
+  $("customerSocial").value=data.social_media||"";$("customerSocialAccount").value=data.social_media_account||"";$("customerVenue").value=data.venue;$("customerCategory").value=data.customer_category||"";
+  $("customerSource").value=data.customer_source||"";$("customerBirthday").value=data.birthday||"";
+  $("visitVenue").value=data.venue;$("spendVenue").value=data.venue;
+  $("detailFields").innerHTML=[["Age",data.age],["Nationality",data.nationality],["Occupation",data.occupation],["Preferred music",data.preferred_music],["Preferred service",data.preferred_service],["Social media",`${data.social_media||"—"} ${data.social_media_account||""}`],["Customer category",data.customer_category],["Customer source",data.customer_source],["Birthday",data.birthday]].map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("");
+  await refreshCustomerPhoto();
+  await loadCustomerHistory(id);
+  await loadCustomerBanStatus(id);
+}
+$("editCustomerBtn").addEventListener("click",()=>{$("customerFormTitle").textContent="Edit customer profile";$("customerEditor").classList.remove("hidden");$("customerDetail").classList.add("hidden")});
+async function refreshCustomerPhoto(){
+  const img=$("customerPhotoPreview");
+  img.hidden=true;img.removeAttribute("src");
+  if(!selectedCustomer?.photo_path)return;
+  const {data,error}=await db.storage.from("pontoon-customer-photos").createSignedUrl(selectedCustomer.photo_path,3600);
+  if(error){say("customerPhotoMessage","Photo could not be loaded: "+error.message,true);return}
+  img.src=data.signedUrl;img.hidden=false;
+}
+$("uploadCustomerPhotoBtn").addEventListener("click",async()=>{
+  if(!selectedCustomer){say("customerPhotoMessage","Open a customer profile first.",true);return}
+  const file=$("customerPhotoInput").files?.[0];
+  if(!file){say("customerPhotoMessage","Please choose a photo first.",true);return}
+  const allowed=["image/jpeg","image/png","image/webp"];
+  if(!allowed.includes(file.type)){say("customerPhotoMessage","Please use JPG, PNG or WebP.",true);return}
+  if(file.size>5*1024*1024){say("customerPhotoMessage","Photo must be 5 MB or smaller.",true);return}
+  say("customerPhotoMessage","Uploading photo…");
+  const ext=({ "image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[file.type];
+  const path=`${selectedCustomer.id}/${Date.now()}.${ext}`;
+  const {error:uploadError}=await db.storage.from("pontoon-customer-photos").upload(path,file,{contentType:file.type,upsert:false});
+  if(uploadError){say("customerPhotoMessage",uploadError.message,true);return}
+  const oldPath=selectedCustomer.photo_path;
+  const {error:updateError}=await db.from("customers").update({photo_path:path}).eq("id",selectedCustomer.id);
+  if(updateError){
+    await db.storage.from("pontoon-customer-photos").remove([path]);
+    say("customerPhotoMessage","Photo uploaded but customer record was not updated: "+updateError.message,true);return;
+  }
+  selectedCustomer.photo_path=path;
+  if(oldPath)await db.storage.from("pontoon-customer-photos").remove([oldPath]);
+  $("customerPhotoInput").value="";
+  await refreshCustomerPhoto();
+  say("customerPhotoMessage","Customer photo saved successfully.");
+});
+async function loadCustomerHistory(id){
+  const [vr,sr]=await Promise.all([db.from("customer_visits").select("*").eq("customer_id",id).order("visit_date",{ascending:false}),db.from("customer_spending").select("*").eq("customer_id",id).order("spend_date",{ascending:false})]);
+  if(vr.error||sr.error){say("visitMessage",vr.error?.message||sr.error?.message,true);return}
+  const visits=vr.data||[],spends=sr.data||[],total=spends.reduce((n,x)=>n+Number(x.amount||0),0);
+  $("detailVisits").textContent=`${visits.length} visits`;$("detailSpending").textContent=money(total);$("detailAverage").textContent=money(visits.length?total/visits.length:0);
+  $("visitHistory").innerHTML=visits.length?visits.map(v=>`<div class="history-item"><b>${esc(v.visit_date)} · ${esc(v.venue)}</b>${Number(v.guest_count)} guest(s)<div class="muted">${esc(v.visit_notes||"")}</div></div>`).join(""):"<p class='muted small'>No visit records yet.</p>";
+  $("spendingHistory").innerHTML=spends.length?spends.map(s=>`<div class="history-item"><b>${money(s.amount)} · ${esc(s.spend_date)}</b>${esc(s.venue)} · ${esc(s.spending_category)}<div class="muted">${esc(s.description||"")}</div></div>`).join(""):"<p class='muted small'>No spending records yet.</p>";
+}
+
+async function loadCustomerBanStatus(customerId){
+  const box=$("customerBanStatus");box.className="ban-status";box.textContent="Checking customer status…";
+  const {data,error}=await db.from("customer_ban_cases").select("id,status,ban_start,ban_end,decision_reason,incident_type").eq("customer_id",customerId).in("status",["banned","pending"]).order("created_at",{ascending:false}).limit(5);
+  if(error){box.textContent="Ban status unavailable: "+error.message;return}
+  const now=new Date().toISOString();
+  const active=(data||[]).find(x=>x.status==="banned"&&x.ban_start<=now&&(!x.ban_end||x.ban_end>now));
+  const pending=(data||[]).find(x=>x.status==="pending");
+  if(active){box.classList.add("banned");box.innerHTML=`<b>ACTIVE BAN</b><br>Reason: ${esc(active.incident_type)} · Until: ${active.ban_end?esc(active.ban_end.slice(0,10)):"Permanent"}<br>${esc(active.decision_reason||"")}`; $("visitForm").classList.add("hidden");}
+  else if(pending){box.textContent="PENDING INCIDENT REVIEW — management decision required."; $("visitForm").classList.remove("hidden");}
+  else{box.classList.add("clear");box.textContent="No active ban recorded."; $("visitForm").classList.remove("hidden");}
+}
+$("incidentForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!selectedCustomer)return;
+  const {error}=await db.from("customer_ban_cases").insert({
+    customer_id:selectedCustomer.id,incident_at:$("incidentDate").value,
+    incident_type:$("incidentType").value,severity:$("incidentSeverity").value,
+    requested_action:$("incidentAction").value,description:$("incidentDescription").value.trim(),
+    evidence_notes:$("incidentEvidence").value.trim()||null,status:"pending",reported_by:currentUser.id
+  });
+  if(error){say("incidentMessage",error.message,true);return}
+  say("incidentMessage","Incident report submitted. Management review is required before a ban takes effect.");
+  e.target.reset();await loadCustomerBanStatus(selectedCustomer.id);
+});
+async function loadBanCases(){
+  if(!isManager())return;
+  const box=$("banCasesList");box.innerHTML="<p class='muted'>Loading incident reports…</p>";
+  const {data,error}=await db.from("customer_ban_cases").select("*, customers(customer_code,full_name,phone)").order("created_at",{ascending:false}).limit(300);
+  if(error){box.textContent=error.message+" — run the customer ban migration first.";return}
+  if(!data?.length){box.innerHTML="<div class='empty'>No customer incident reports yet.</div>";return}
+  box.innerHTML=data.map(c=>`<article class="ban-case"><div class="ban-case-head"><div><b>${esc(c.customers?.full_name||"Customer")}</b><div class="muted small">${esc(c.customers?.customer_code||"")} · ${esc(c.customers?.phone||"")} · ${esc(c.incident_at||"")}</div></div><span class="status-pill ${c.status==="banned"?"inactive":""}">${esc(c.status.toUpperCase())}</span></div><p><b>${esc(c.incident_type)}</b> · ${esc(c.severity)} · Requested: ${esc(c.requested_action)}<br>${esc(c.description)}<br><span class="muted">Evidence / witnesses: ${esc(c.evidence_notes||"Not provided")}</span></p>${c.status==="pending"?`<div class="ban-actions"><select id="banDuration-${c.id}"><option value="30">Approve 30-day ban</option><option value="90">Approve 90-day ban</option><option value="365">Approve 1-year ban</option><option value="permanent">Approve permanent ban</option></select><input id="banReason-${c.id}" placeholder="Management decision reason" maxlength="500"><button class="danger-btn" data-approve="${c.id}">Approve ban</button><button class="btn btn-outline" data-reject="${c.id}">Reject ban request</button><button class="btn btn-outline" data-warn="${c.id}">Warning only</button></div>`:`<p class="muted small">Decision: ${esc(c.decision_reason||"—")} · ${esc(c.ban_start||"")} → ${esc(c.ban_end||"Permanent / not set")}</p>`}</article>`).join("");
+  box.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>decideBan(b.dataset.approve,"banned")));
+  box.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",()=>decideBan(b.dataset.reject,"rejected")));
+  box.querySelectorAll("[data-warn]").forEach(b=>b.addEventListener("click",()=>decideBan(b.dataset.warn,"warning")));
+}
+async function decideBan(id,status){
+  const duration=$("banDuration-"+id)?.value||"30",reason=$("banReason-"+id)?.value.trim()||"Management decision";
+  if(status==="banned"&&!confirm("Confirm this customer ban? This decision will be recorded."))return;
+  let banEnd=null;if(status==="banned"&&duration!=="permanent"){const d=new Date();d.setDate(d.getDate()+Number(duration));banEnd=d.toISOString()}
+  const update={status,decision_reason:reason,reviewed_by:currentUser.id,reviewed_at:new Date().toISOString(),ban_start:status==="banned"?new Date().toISOString():null,ban_end:status==="banned"?banEnd:null};
+  const {error}=await db.from("customer_ban_cases").update(update).eq("id",id).eq("status","pending");
+  if(error){alert(error.message);return}await loadBanCases();
+}
+$("refreshBans")?.addEventListener("click",loadBanCases);
+
+$("visitForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!selectedCustomer)return;
+  const banCheck=await db.from("customer_ban_cases").select("id").eq("customer_id",selectedCustomer.id).eq("status","banned").or(`ban_end.is.null,ban_end.gt.${new Date().toISOString()}`).limit(1);
+  if(banCheck.data?.length){say("visitMessage","Visit blocked: this customer has an active ban. Contact management.",true);return}
+  const payload={customer_id:selectedCustomer.id,venue:$("visitVenue").value,visit_date:$("visitDate").value,guest_count:Number($("visitGuests").value),visit_type:"Club visit",visit_notes:$("visitNotes").value.trim()||null,created_by:currentUser.id};
+  const {error}=await db.from("customer_visits").insert(payload);if(error){say("visitMessage",error.message,true);return}
+  say("visitMessage","Visit successfully recorded.");$("visitGuests").value=1;$("visitNotes").value="";$("visitDate").value=today();
+  await loadCustomerHistory(selectedCustomer.id);await loadDashboard();
+});
+$("spendingForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!selectedCustomer)return;
+  const amount=Number($("spendAmount").value);if(!Number.isFinite(amount)||amount<0){say("spendMessage","Enter a valid amount.",true);return}
+  const {error}=await db.from("customer_spending").insert({customer_id:selectedCustomer.id,venue:$("spendVenue").value,spend_date:$("spendDate").value,amount,spending_category:$("spendCategory").value,description:$("spendDescription").value.trim()||null,recorded_by:currentUser.id});
+  if(error){say("spendMessage",error.message,true);return}say("spendMessage","Spending saved.");$("spendAmount").value="";$("spendDescription").value="";$("spendDate").value=today();await loadCustomerHistory(selectedCustomer.id);await loadDashboard();
+});
+
+$("returningSearchBtn").addEventListener("click",searchReturning);
+$("returningSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchReturning()}});
+async function searchReturning(){
+  const term=$("returningSearch").value.trim(),box=$("returningResults");
+  if(!term){box.innerHTML="<div class='empty'>Enter customer name, Customer ID or contact to search.</div>";return}
+  box.innerHTML="<p class='muted'>Searching…</p>";
+  const {data,error}=await searchCustomers(term);
+  if(error){box.textContent=error.message;return}
+  if(!data?.length){box.innerHTML="<div class='empty'>No matching customer found. Confirm the contact details before registering a new profile.</div>";return}
+  box.innerHTML=data.map(c=>`<button class="returning-card" data-returning="${c.id}"><span><b>${esc(c.full_name)}</b><small>${esc(c.customer_code)} · ${esc(c.phone)} · ${esc(c.venue)}</small><small>${esc(c.nationality||"")} · ${esc(c.customer_category||"")}</small></span><strong>Open profile →</strong></button>`).join("");
+  box.querySelectorAll("[data-returning]").forEach(b=>b.addEventListener("click",async()=>{goPage("customers");await openCustomer(b.dataset.returning)}));
+}
+
+async function loadBookings(){
+  const box=$("bookingList");box.innerHTML="<p class='muted'>Loading…</p>";
+  const {data,error}=await db.from("vip_bookings").select("*").order("created_at",{ascending:false}).limit(300);
+  if(error){box.textContent=error.message;return}
+  if(!data?.length){box.innerHTML="<div class='empty'>No booking records found.</div>";return}
+  box.innerHTML=`<table><thead><tr><th>Booking ID</th><th>Customer</th><th>Date</th><th>Club</th><th>Type</th><th>Guests</th><th>Status</th></tr></thead><tbody>${data.map(x=>`<tr><td>${esc(x.booking_id||"—")}</td><td><b>${esc(x.customer_name)}</b><div class="muted">${esc(x.phone)}</div></td><td>${esc(x.event_date)}</td><td>${esc(x.venue||"Pontoon Club")}</td><td>${esc(x.booking_type)}</td><td>${Number(x.guest_count||0)}</td><td>${esc(x.status)}</td></tr>`).join("")}</tbody></table>`;
+}
+$("refreshBookings").addEventListener("click",loadBookings);
+$("bookingForm").addEventListener("submit",async e=>{
+  e.preventDefault();const minimum=Number($("bookingMinimum").value),deposit=Number($("bookingDeposit").value),guests=Number($("bookingGuests").value);
+  if(minimum<0||deposit<0||deposit>minimum||guests<1){say("bookingMessage","Check guest count, minimum spend and deposit.",true);return}
+  const banCustomer=await db.from("customers").select("id").eq("phone",$("bookingPhone").value.trim()).limit(1).maybeSingle();
+  if(banCustomer.data?.id){const ban=await db.from("customer_ban_cases").select("id").eq("customer_id",banCustomer.data.id).eq("status","banned").or(`ban_end.is.null,ban_end.gt.${new Date().toISOString()}`).limit(1);if(ban.data?.length){say("bookingMessage","Booking blocked: this customer has an active ban. Contact management.",true);return}}
+  const booking_id="PTV-"+today().replaceAll("-","")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
+  const {error}=await db.from("vip_bookings").insert({booking_id,created_by:currentUser.id,customer_name:$("bookingCustomer").value.trim(),phone:$("bookingPhone").value.trim(),event_date:$("bookingDate").value,booking_time:$("bookingTime").value||null,booking_type:$("bookingType").value,table_number:$("bookingTable").value.trim(),guest_count:guests,minimum_spend:minimum,deposit,special_requests:$("bookingRequests").value.trim(),status:"Pending",venue:$("bookingVenue").value});
+  if(error){say("bookingMessage",error.message,true);return}say("bookingMessage",`Booking ${booking_id} submitted.`);e.target.reset();$("bookingDate").value=today();$("bookingGuests").value=5;$("bookingTime").value="21:00";await loadBookings();
+});
+async function loadStaff(){
+  if(!isManager())return;const box=$("staffList");box.innerHTML="<p class='muted'>Loading…</p>";
+  const {data,error}=await db.rpc("admin_list_staff");if(error){box.textContent=error.message+" — run the staff admin SQL migration first.";return}
+  box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>`}</td></tr>`).join("")}</tbody></table>`;
+  box.querySelectorAll("[data-staff]").forEach(b=>b.addEventListener("click",async()=>{const active=b.dataset.active!=="true";if(!confirm(`${active?"Reactivate":"Deactivate"} this account?`))return;const {error}=await db.rpc("admin_set_staff_active",{p_user_id:b.dataset.staff,p_active:active});if(error)alert(error.message);else loadStaff()}));
+}
+$("refreshStaff").addEventListener("click",loadStaff);
+async function restore(){if(!db)return;const {data}=await db.auth.getSession();if(data.session){currentUser=data.session.user;try{await loadProfile();showApp()}catch(err){await db.auth.signOut();say("loginMessage",err.message,true)}}}
+restore();
