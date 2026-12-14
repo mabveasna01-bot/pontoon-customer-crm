@@ -172,3 +172,27 @@ header.topbar > a.topbar-center-logo img{
 .welcome-menu-arrow{font-size:18px;color:#9bbcf4;text-align:right}
 @media(max-width:900px){#welcomeMenu.welcome-menu{grid-template-columns:1fr;min-height:auto}.welcome-photo{min-height:42vh}.welcome-panel{padding:30px 24px}.welcome-menu-item{padding:13px 14px}}
 @media(max-width:520px){.welcome-photo{min-height:34vh}.welcome-panel h1{font-size:34px}.welcome-menu-item{font-size:13px}}
+
+
+/* Premium split welcome board: image left, navigation menu firmly on right */
+#welcomeMenu.welcome-menu{grid-template-columns:minmax(0,1.18fr) minmax(390px,.82fr)!important;direction:ltr}
+#welcomeMenu .welcome-photo{grid-column:1;grid-row:1}
+#welcomeMenu .welcome-panel{grid-column:2;grid-row:1;min-width:0}
+#welcomeMenu .welcome-menu-list{gap:11px}
+#welcomeMenu .welcome-menu-item{
+  grid-template-columns:48px minmax(0,1fr) 22px;
+  min-height:64px;padding:12px 15px;gap:14px;
+  border:1px solid rgba(190,211,244,.19);
+  border-radius:13px;
+  background:linear-gradient(110deg,rgba(255,255,255,.09),rgba(255,255,255,.035));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 7px 18px rgba(0,0,0,.12);
+  letter-spacing:.01em;
+}
+#welcomeMenu .welcome-menu-icon{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#284d80,#172b49);border:1px solid rgba(164,195,242,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+#welcomeMenu .welcome-menu-icon svg{width:23px;height:23px;fill:none;stroke:#d8e7ff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#welcomeMenu .welcome-menu-label{font-size:14px;font-weight:700;color:#f7f9ff}
+#welcomeMenu .welcome-menu-arrow{font-size:18px;color:#8fb7f6;transition:transform .2s,color .2s}
+#welcomeMenu .welcome-menu-item:hover{background:linear-gradient(110deg,rgba(48,105,184,.42),rgba(255,255,255,.07));border-color:rgba(143,183,246,.62);transform:translateX(4px)}
+#welcomeMenu .welcome-menu-item:hover .welcome-menu-icon{background:linear-gradient(145deg,#3978c8,#234d87)}
+#welcomeMenu .welcome-menu-item:hover .welcome-menu-arrow{transform:translate(2px,-2px);color:#fff}
+@media(max-width:900px){#welcomeMenu.welcome-menu{grid-template-columns:1fr!important}#welcomeMenu .welcome-photo,#welcomeMenu .welcome-panel{grid-column:1;grid-row:auto}}
