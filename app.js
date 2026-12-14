@@ -386,12 +386,17 @@ async function loadPontoonPR(){
   const error=staffResult.error||customersResult.error||visitsResult.error;
   if(error){box.textContent=error.message;return}
   const staff=(staffResult.data||[]).filter(s=>s.role==="staff"||s.role==="pr");
-  const customers=(customersResult.data||[]).filter(c=>!since||c.created_at?.slice(0,10)>=since);
+  const allCustomers=customersResult.data||[];
+  const periodCustomers=allCustomers.filter(c=>!since||c.created_at?.slice(0,10)>=since);
   const byPr=new Map(staff.map(s=>[s.id,{...s,registered:0,visits:0}]));
   const customerOwner=new Map();
-  customers.forEach(c=>{
+  allCustomers.forEach(c=>{
     const owner=c.created_by||c.owner_staff_id;
-    if(owner&&byPr.has(owner)){byPr.get(owner).registered++;customerOwner.set(c.id,owner)}
+    if(owner&&byPr.has(owner))customerOwner.set(c.id,owner);
+  });
+  periodCustomers.forEach(c=>{
+    const owner=c.created_by||c.owner_staff_id;
+    if(owner&&byPr.has(owner))byPr.get(owner).registered++;
   });
   const allVisits=(visitsResult.data||[]).filter(v=>!since||v.visit_date>=since);
   allVisits.forEach(v=>{const owner=customerOwner.get(v.customer_id);if(owner)byPr.get(owner).visits++});
