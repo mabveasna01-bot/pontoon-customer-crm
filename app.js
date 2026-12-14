@@ -45,7 +45,11 @@ function goPage(page){
   document.querySelectorAll("#appView .page-heading").forEach(x=>x.classList.remove("hidden"));
   document.querySelectorAll("#appView .main-nav").forEach(x=>x.classList.add("hidden"));
   document.querySelectorAll(".nav-btn").forEach(x=>x.classList.toggle("active",x.dataset.page===page));
-  $("pageTitle").textContent=({overview:"Management Overview",customers:"Customer Database",visits:"Returning Customer Check-in",bookings:"VIP Bookings",bans:"Customer Incident & Ban Review",staff:"Staff Accounts"})[page]||"Overview";
+  $("pageTitle").textContent="Management Overview";
+  const functionTitle=({overview:"Dashboard",customers:"Customer Database",visits:"Visit History",bookings:"VIP Booking",bans:"Ban & Incident Review",staff:"Staff Account"})[page]||"";
+  const subtitle=$("selectedFunctionTitle");
+  subtitle.textContent=functionTitle;
+  subtitle.classList.toggle("hidden",!functionTitle||page==="overview");
   if(page==="overview")loadDashboard();
   if(page==="customers")loadCustomers();
   if(page==="bookings")loadBookings();
