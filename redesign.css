@@ -235,3 +235,38 @@ header.topbar > a.topbar-center-logo img{
   text-align:center!important;font-size:20px;line-height:1.25;
   font-weight:800;letter-spacing:.01em;color:#3978c8;
 }
+
+
+/* Customer Database: keep the registration action on the right and vertically centered */
+#page-customers .section-head.responsive-head{
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:20px!important;
+}
+#page-customers .section-head.responsive-head > div:first-child{
+  flex:1 1 auto!important;
+  min-width:0;
+}
+#page-customers #showCustomerForm{
+  flex:0 0 auto!important;
+  min-height:54px!important;
+  padding:16px 28px!important;
+  font-size:15px!important;
+  font-weight:800!important;
+  border-radius:11px!important;
+  white-space:nowrap!important;
+}
+@media(max-width:600px){
+  #page-customers .section-head.responsive-head{
+    flex-direction:row!important;
+    align-items:center!important;
+    gap:10px!important;
+  }
+  #page-customers #showCustomerForm{
+    min-height:48px!important;
+    padding:12px 15px!important;
+    font-size:13px!important;
+  }
+}
