@@ -196,3 +196,15 @@ header.topbar > a.topbar-center-logo img{
 #welcomeMenu .welcome-menu-item:hover .welcome-menu-icon{background:linear-gradient(145deg,#3978c8,#234d87)}
 #welcomeMenu .welcome-menu-item:hover .welcome-menu-arrow{transform:translate(2px,-2px);color:#fff}
 @media(max-width:900px){#welcomeMenu.welcome-menu{grid-template-columns:1fr!important}#welcomeMenu .welcome-photo,#welcomeMenu .welcome-panel{grid-column:1;grid-row:auto}}
+
+
+/* Always-accessible return control while a CRM section is open */
+#backToMenuBtn{
+  position:fixed!important;right:24px!important;bottom:24px!important;z-index:10000!important;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:48px;padding:12px 20px!important;border-radius:999px!important;
+  background:#18365f!important;color:#fff!important;border:1px solid #8fb7f6!important;
+  box-shadow:0 8px 28px rgba(0,0,0,.32)!important;font-weight:700;cursor:pointer;
+}
+#backToMenuBtn:hover{background:#28558d!important;transform:translateY(-2px)}
+@media(max-width:600px){#backToMenuBtn{right:14px!important;bottom:14px!important;min-height:46px;padding:11px 16px!important}}
