@@ -27,7 +27,6 @@ async function loadProfile(){
 function showApp(){
   $("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");
   $("headerUser").textContent=profile.full_name||currentUser.email;$("welcomeLine").textContent=`Signed in as ${profile.full_name||currentUser.email}`;$("roleBadge").textContent=profile.role.toUpperCase();
-  loadMyStaffPhoto();
   document.querySelectorAll(".manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
   $("customerScope").textContent=isManager()?"Management view: all customers allowed by policy.":"Staff view: only customers you registered.";
   $("welcomeMenu").classList.remove("hidden");
@@ -88,30 +87,6 @@ $("forgotPasswordBtn").addEventListener("click",async()=>{const email=$("loginEm
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();location.reload()});
 
 
-async function loadMyStaffPhoto(){
-  const img=$("staffProfilePhoto");if(!img)return;
-  $("staffProfileName").textContent=profile?.full_name||"My staff profile";
-  img.hidden=true;img.removeAttribute("src");
-  const {data,error}=await db.from("staff_profile_photos").select("photo_path").eq("user_id",currentUser.id).maybeSingle();
-  if(error){say("staffProfilePhotoMessage",error.message,true);return}
-  if(!data?.photo_path)return;
-  const signed=await db.storage.from("pontoon-staff-photos").createSignedUrl(data.photo_path,3600);
-  if(!signed.error){img.src=signed.data.signedUrl;img.hidden=false}
-}
-$("uploadStaffProfilePhoto").addEventListener("click",async()=>{
-  const file=$("staffProfilePhotoInput").files?.[0];
-  if(!file){say("staffProfilePhotoMessage","Please choose a profile photo first.",true);return}
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){say("staffProfilePhotoMessage","Please use JPG, PNG or WebP.",true);return}
-  if(file.size>5*1024*1024){say("staffProfilePhotoMessage","Photo must be 5 MB or smaller.",true);return}
-  const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[file.type],path=`${currentUser.id}/profile.${ext}`;
-  say("staffProfilePhotoMessage","Uploading profile photo…");
-  const {error:uploadError}=await db.storage.from("pontoon-staff-photos").upload(path,file,{upsert:true,contentType:file.type});
-  if(uploadError){say("staffProfilePhotoMessage",uploadError.message,true);return}
-  const {error:saveError}=await db.from("staff_profile_photos").upsert({user_id:currentUser.id,photo_path:path,updated_at:new Date().toISOString()},{onConflict:"user_id"});
-  if(saveError){say("staffProfilePhotoMessage",saveError.message,true);return}
-  say("staffProfilePhotoMessage","Profile photo uploaded successfully.");
-  await loadMyStaffPhoto();
-});
 async function loadPrPerformance(venue,since){
   if(!["management","admin"].includes(profile?.role))return;
   const box=$("prPerformanceList");if(!box)return;
