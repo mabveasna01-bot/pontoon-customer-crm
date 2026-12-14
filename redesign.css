@@ -82,3 +82,16 @@ header.topbar > a.topbar-center-logo img{
   header.topbar > a.topbar-center-logo{width:48px!important;min-width:48px!important;max-width:48px!important}
   header.topbar > a.topbar-center-logo img{width:48px!important;max-width:48px!important;max-height:20px!important}
 }
+
+
+/* Center the Management Overview heading and its supporting text */
+#appView .page-heading{position:relative;justify-content:center;text-align:center}
+#appView .page-heading>div{width:100%;text-align:center}
+#appView .page-heading .eyebrow,
+#appView .page-heading h1,
+#appView .page-heading #welcomeLine{display:block;text-align:center;margin-left:auto;margin-right:auto}
+#appView .page-heading .role-badge{position:absolute;right:4px;top:50%;transform:translateY(-50%)}
+@media(max-width:600px){
+  #appView .page-heading{justify-content:center;min-height:112px;padding-left:0;padding-right:0}
+  #appView .page-heading .role-badge{right:0;top:0;transform:none}
+}
