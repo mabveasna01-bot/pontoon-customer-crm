@@ -131,3 +131,26 @@ header.topbar > a.topbar-center-logo img{
   margin:5px auto 0!important;
   align-self:center!important;
 }
+
+
+/* Medium-sized centered Pontoon logo in the top header */
+header.topbar > a.topbar-center-logo{
+  position:absolute!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;display:flex!important;
+  align-items:center!important;justify-content:center!important;
+  width:104px!important;min-width:104px!important;max-width:104px!important;
+  height:48px!important;min-height:48px!important;max-height:48px!important;
+  overflow:visible!important;z-index:1!important;
+}
+header.topbar > a.topbar-center-logo img{
+  display:block!important;width:104px!important;max-width:104px!important;
+  height:auto!important;max-height:44px!important;object-fit:contain!important;
+}
+@media(max-width:760px){
+  header.topbar > a.topbar-center-logo{width:88px!important;min-width:88px!important;max-width:88px!important}
+  header.topbar > a.topbar-center-logo img{width:88px!important;max-width:88px!important;max-height:38px!important}
+}
+@media(max-width:480px){
+  header.topbar > a.topbar-center-logo{width:72px!important;min-width:72px!important;max-width:72px!important}
+  header.topbar > a.topbar-center-logo img{width:72px!important;max-width:72px!important;max-height:32px!important}
+}
