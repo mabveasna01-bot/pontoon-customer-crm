@@ -218,3 +218,13 @@ header.topbar > a.topbar-center-logo img{
   .page-heading-actions{align-items:flex-end;gap:8px}
   #backToMenuBtn{min-height:42px;padding:9px 14px!important}
 }
+
+/* Center the welcome menu block within the right panel; preserve all six button styling and spacing */
+#welcomeMenu .welcome-panel{
+  align-items:center!important;
+}
+#welcomeMenu .welcome-panel > *{
+  width:min(100%,390px)!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+}
