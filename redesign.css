@@ -95,3 +95,39 @@ header.topbar > a.topbar-center-logo img{
   #appView .page-heading{justify-content:center;min-height:112px;padding-left:0;padding-right:0}
   #appView .page-heading .role-badge{right:0;top:0;transform:none}
 }
+
+
+/* Move the complete Management Overview heading block to the center */
+#appView .page-heading{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  text-align:center!important;
+  width:100%!important;
+  min-height:150px;
+  padding:24px 0!important;
+  gap:7px!important;
+}
+#appView .page-heading>div{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  margin:0 auto!important;
+  text-align:center!important;
+}
+#appView .page-heading .eyebrow,
+#appView .page-heading h1,
+#appView .page-heading #welcomeLine{
+  width:100%!important;
+  text-align:center!important;
+  margin:0 auto!important;
+}
+#appView .page-heading .role-badge{
+  position:static!important;
+  transform:none!important;
+  margin:5px auto 0!important;
+  align-self:center!important;
+}
