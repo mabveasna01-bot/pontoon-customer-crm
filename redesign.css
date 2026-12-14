@@ -14,3 +14,22 @@
 #authView .auth-form input:-webkit-autofill,#authView .auth-form input:-webkit-autofill:hover,#authView .auth-form input:-webkit-autofill:focus{-webkit-text-fill-color:#142238!important;box-shadow:0 0 0 1000px #fff inset!important;caret-color:#174f9e!important}
 #authView .auth-form .btn-primary{min-height:46px;background:linear-gradient(135deg,#2f6fd2,#194d9e)!important;color:#fff!important;font-weight:800;border:0}
 #authView .auth-form .btn-primary:hover{filter:brightness(1.06)}
+
+
+/* Centered Pontoon Club logo in the application header */
+.topbar{position:relative;justify-content:space-between}
+.topbar-center-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:190px;height:58px;z-index:1}
+.topbar-center-logo img{display:block;max-width:100%;max-height:54px;width:auto;height:auto;object-fit:contain}
+.top-actions{position:relative;z-index:2;margin-left:auto}
+@media(max-width:760px){
+  .topbar-center-logo{width:118px;height:46px}
+  .topbar-center-logo img{max-height:42px}
+  .topbar .brand small{display:none}
+}
+@media(max-width:480px){
+  .topbar-center-logo{left:48%;width:88px}
+  .topbar .brand{gap:7px}
+  .topbar .brand-mark{width:34px;height:34px}
+  .top-actions{gap:5px}
+  #headerUser{display:none}
+}
