@@ -59,3 +59,26 @@
   .topbar-center-logo{width:56px;height:26px}
   .topbar-center-logo img{max-height:20px}
 }
+
+
+/* Final hard limit: prevent the centered logo image from expanding */
+header.topbar > a.topbar-center-logo{
+  position:absolute!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:64px!important;min-width:64px!important;max-width:64px!important;
+  height:30px!important;min-height:30px!important;max-height:30px!important;
+  overflow:hidden!important;z-index:1!important;
+}
+header.topbar > a.topbar-center-logo img{
+  display:block!important;width:64px!important;min-width:0!important;max-width:64px!important;
+  height:auto!important;max-height:26px!important;object-fit:contain!important;
+}
+@media(max-width:760px){
+  header.topbar > a.topbar-center-logo{width:56px!important;min-width:56px!important;max-width:56px!important}
+  header.topbar > a.topbar-center-logo img{width:56px!important;max-width:56px!important;max-height:23px!important}
+}
+@media(max-width:480px){
+  header.topbar > a.topbar-center-logo{width:48px!important;min-width:48px!important;max-width:48px!important}
+  header.topbar > a.topbar-center-logo img{width:48px!important;max-width:48px!important;max-height:20px!important}
+}
