@@ -323,8 +323,26 @@ async function searchReturning(){
   const {data,error}=await searchCustomers(term);
   if(error){box.textContent=error.message;return}
   if(!data?.length){box.innerHTML="<div class='empty'>No matching customer found. Confirm the contact details before registering a new profile.</div>";return}
-  box.innerHTML=data.map(c=>`<button class="returning-card" data-returning="${c.id}"><span><b>${esc(c.full_name)}</b><small>${esc(c.customer_code)} · ${esc(c.phone)} · ${esc(c.venue)}</small><small>${esc(c.nationality||"")} · ${esc(c.customer_category||"")}</small></span><strong>Open profile →</strong></button>`).join("");
-  box.querySelectorAll("[data-returning]").forEach(b=>b.addEventListener("click",async()=>{goPage("customers");await openCustomer(b.dataset.returning)}));
+  const ids=data.map(c=>c.id);
+  const {data:visitRows,error:visitError}=await db.from("customer_visits").select("customer_id").in("customer_id",ids);
+  if(visitError){box.textContent=visitError.message;return}
+  const visitCounts=new Map();(visitRows||[]).forEach(v=>visitCounts.set(v.customer_id,(visitCounts.get(v.customer_id)||0)+1));
+  box.innerHTML=data.map(c=>`<div class="returning-card"><span><b>${esc(c.full_name)}</b><small>${esc(c.customer_code)} · ${esc(c.phone)} · ${esc(c.venue)}</small><small>${esc(c.nationality||"")} · ${esc(c.customer_category||"")}</small><small><b>${visitCounts.get(c.id)||0}</b> recorded visits before this check-in</small></span><button class="btn btn-primary" type="button" data-visit-again="${c.id}">Visit Again</button></div>`).join("");
+  box.querySelectorAll("[data-visit-again]").forEach(b=>b.addEventListener("click",async()=>{
+    const customer=data.find(c=>c.id===b.dataset.visitAgain);if(!customer)return;
+    if(!confirm(`Confirm ${customer.full_name}'s return visit to ${customer.venue}?`))return;
+    b.disabled=true;b.textContent="Recording…";
+    const banCheck=await db.from("customer_ban_cases").select("id").eq("customer_id",customer.id).eq("status","banned").or(`ban_end.is.null,ban_end.gt.${new Date().toISOString()}`).limit(1);
+    if(banCheck.error){b.disabled=false;b.textContent="Visit Again";alert(banCheck.error.message);return}
+    if(banCheck.data?.length){b.disabled=false;b.textContent="Visit Again";alert("Visit blocked: this customer has an active ban. Contact management.");return}
+    const payload={customer_id:customer.id,venue:customer.venue||"Pontoon Club",visit_date:today(),visit_time:null,guest_count:1,visit_type:"Club visit",booking_type:null,assigned_pr:customer.assigned_pr||null,total_spending:0,payment_status:"Not recorded",visit_notes:"Returning customer check-in",remarks:"Returning customer check-in",created_by:currentUser.id};
+    const {error:insertError}=await db.from("customer_visits").insert(payload);
+    if(insertError){b.disabled=false;b.textContent="Visit Again";alert(insertError.message);return}
+    const count=(visitCounts.get(customer.id)||0)+1;visitCounts.set(customer.id,count);
+    b.textContent="Visit Recorded ✓";
+    const small=b.parentElement.querySelector("small:last-child");if(small)small.innerHTML=`<b>${count}</b> recorded visits including today`;
+    alert(`Visit recorded successfully. Total recorded visits: ${count}.`);
+  }));
 }
 
 async function loadBookings(){
