@@ -111,8 +111,15 @@ async function loadDashboard(){
   $("statAverage").textContent=money(allVisits.length?totalSpend/allVisits.length:0);
   $("visitsPeriodLabel").textContent=since?`From ${since} · ${periodCustomerIds.size} unique visitors`:`All time · ${periodCustomerIds.size} unique visitors`;
   const byId=new Map(customers.map(c=>[c.id,c]));
-  const top=[...visitsByCustomer.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
-  $("topCustomers").innerHTML=top.length?top.map(([id,count],i)=>{const c=byId.get(id);return `<div class="rank-row"><span class="rank-number">${i+1}</span><div class="rank-info"><b>${esc(c?.full_name||"Customer")}</b><small>${esc(c?.customer_code||"")} · ${esc(c?.venue||"")}</small></div><strong>${count} visits</strong></div>`}).join(""):"<div class='empty'>No visit records yet. Start recording customer visits.</div>";
+  const spendingByCustomer=new Map();
+  allVisits.forEach(v=>spendingByCustomer.set(v.customer_id,(spendingByCustomer.get(v.customer_id)||0)+Number(v.total_spending||0)));
+  // Use the separate spending ledger only when no visit-level spending has been recorded for that customer,
+  // avoiding double-counting the same visit spend in both tables.
+  spend.forEach(x=>{if(!spendingByCustomer.get(x.customer_id))spendingByCustomer.set(x.customer_id,(spendingByCustomer.get(x.customer_id)||0)+Number(x.amount||0))});
+  const ranked=[...visitsByCustomer.entries()].map(([id,count])=>({id,count,totalSpend:spendingByCustomer.get(id)||0}))
+    .sort((a,b)=>b.count-a.count||b.totalSpend-a.totalSpend);
+  const positions=ranked.slice(1,3);
+  $("topCustomers").innerHTML=positions.length?positions.map(item=>{const c=byId.get(item.id);const rank=ranked.findIndex(x=>x.id===item.id)+1;return `<div class="rank-row"><span class="rank-number">${rank}</span><div class="rank-info"><b>${esc(c?.full_name||"Customer")}</b><small>${esc(c?.customer_code||"")} · ${esc(c?.venue||"")}</small></div><strong>${item.count} visits · ${money(item.totalSpend)}</strong></div>`}).join(""):"<div class='empty'>Not enough customer visit records yet to show second and third place.</div>";
   const newCustomers=customers.filter(c=>since&&c.created_at?.slice(0,10)>=since).length;
   const firstTime=periodVisits.filter(v=>visitsByCustomer.get(v.customer_id)===1).length;
   const unique=periodCustomerIds.size;
