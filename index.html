@@ -4,8 +4,10 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101d32"><title>Pontoon Customer CRM</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="redesign.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="app.js"></script>
+  <script defer src="redesign.js"></script>
 </head>
 <body>
 <main class="shell">
@@ -63,7 +65,7 @@
         <article class="stat-card"><span>Returning customers</span><strong id="statReturning">—</strong><small>Customers with 2+ recorded visits</small></article>
         <article class="stat-card"><span>Average spend / visit</span><strong id="statAverage">$—</strong><small>Recorded customer spending</small></article>
       </div>
-      <div class="dashboard-grid">
+<div class="stat-grid extended-stats"><article class="stat-card"><span>VIP Customers</span><strong id="statVip">—</strong><small>VIP + VVIP profiles</small></article><article class="stat-card"><span>Regular Customers</span><strong id="statRegular">—</strong><small>Regular profiles</small></article><article class="stat-card"><span>New This Month</span><strong id="statNewMonth">—</strong><small>Registrations this month</small></article></div><div class="dashboard-grid"><section class="panel"><div class="section-head"><div><h2>Customer registration trend</h2><p class="muted small">Monthly registrations from live records</p></div></div><div id="registrationTrend" class="trend-bars"></div></section><section class="panel"><div class="section-head"><div><h2>Nationality distribution</h2><p class="muted small">Customer profiles by nationality</p></div></div><div id="nationalityMetrics" class="metric-rows"></div></section></div><div class="panel"><div class="section-head"><div><h2>Birthday alerts</h2><p class="muted small">Upcoming birthdays in the next 30 days</p></div></div><div id="birthdayAlerts" class="birthday-list"></div></div>      <div class="dashboard-grid">
         <section class="panel"><div class="section-head"><div><h2>Top 3 loyal customers</h2><p class="muted small">Ranked by total recorded visits</p></div><span class="insight-tag">LOYALTY</span></div><div id="topCustomers" class="rank-list"><p class="muted">Loading…</p></div></section>
         <section class="panel"><div class="section-head"><div><h2>Customer activity</h2><p class="muted small">New and returning visit activity</p></div></div><div class="metric-rows" id="activityMetrics"></div></section>
       </div>
@@ -90,7 +92,7 @@
         <form id="customerForm" class="form-grid">
           <input id="customerId" type="hidden">
           <label>Customer ID <input id="customerCode" readonly placeholder="Generated automatically"></label>
-          <label>Full name *<input id="customerName" required maxlength="120"></label>
+          <label>Full name *<input id="customerName" required maxlength="120"></label><label>Gender (optional)<select id="customerGender"><option value="">Not specified</option><option>Female</option><option>Male</option><option>Other</option></select></label><label>Email address<input id="customerEmail" type="email" maxlength="160"></label><label>Assigned PR<select id="customerAssignedPr"><option value="">Select PR</option><option>Ms Lisea</option><option>Ms Lima</option><option>Ms Sovannary</option><option>Ms Sokcheang</option><option>Mr AL</option><option>Mr Kranh</option></select></label>
           <label>Contact / WhatsApp *<input id="customerPhone" required maxlength="40"></label>
           <label>Age<input id="customerAge" type="number" min="18" max="110" placeholder="18+" required></label>
           <label>Nationality<input id="customerNationality" maxlength="80" required></label>
@@ -100,8 +102,8 @@
           <label>Social media platform<input id="customerSocial" maxlength="120" placeholder="Facebook / Instagram / TikTok"></label>
           <label>Social media account<input id="customerSocialAccount" maxlength="160" placeholder="@username or profile link"></label>
           <label>Club *<select id="customerVenue" required><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></label>
-          <label>Customer category<select id="customerCategory" required><option value="">Select category</option><option>VIP</option><option>Regular</option><option>New</option><option>High Spender</option><option>Influencer</option><option>Corporate</option><option>Guest / Walk-in</option></select></label>
-          <label>Customer source<select id="customerSource"><option value="">Select source</option><option>PR</option><option>Referral</option><option>Walk-in</option><option>Social media</option><option>Event</option><option>Other</option></select></label>
+          <label>Customer category<select id="customerCategory" required><option value="">Select category</option><option>Regular</option><option>VIP</option><option>VVIP</option></select></label>
+          <label>Customer source<select id="customerSource"><option value="">Select source</option><option>Walk-in</option><option>PR</option></select></label>
           <label>Birthday (optional)<input id="customerBirthday" type="date"></label>
           <label class="full">Preferred service details / notes<textarea id="customerNotes" rows="3" placeholder="Favorite drinks, table preference, service requests or useful notes"></textarea></label>
           <div class="calculated-note full">Visit Frequency and Average Spending are calculated automatically from visit and spending records. Staff should record each visit and spending transaction rather than estimate these figures.</div>
@@ -135,7 +137,7 @@
           <div id="customerBanStatus" class="ban-status"></div>
         </div>
         <div class="detail-grid">
-          <form id="visitForm" class="sub-panel"><h3>Record this customer's visit</h3><label>Visit date<input id="visitDate" type="date" required></label><label>Club<select id="visitVenue"><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></label><label>Guest count<input id="visitGuests" type="number" min="1" value="1" required></label><label>Visit notes<input id="visitNotes" maxlength="500" placeholder="Optional"></label><button class="btn btn-primary" type="submit">Submit visit</button><p id="visitMessage" class="message"></p></form>
+          <form id="visitForm" class="sub-panel"><h3>Record this customer's visit</h3><label>Visit date<input id="visitDate" type="date" required></label><label>Club<select id="visitVenue"><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></label><label>Visit time<input id="visitTime" type="time"></label><label>Table number<select id="visitTable"><option value="">Not assigned</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option></select></label><label>Booking type<select id="visitBookingType"><option>Walk-in</option><option>VIP Sofa</option><option>VIP Table</option><option>Stand Table</option><option>Private Area</option></select></label><label>Guest count<input id="visitGuests" type="number" min="1" value="1" required></label><label>Assigned PR<select id="visitAssignedPr"><option value="">Select PR</option><option>Ms Lisea</option><option>Ms Lima</option><option>Ms Sovannary</option><option>Ms Sokcheang</option><option>Mr AL</option><option>Mr Kranh</option></select></label><label>Total spending (USD)<input id="visitTotalSpending" type="number" min="0" step="0.01" value="0"></label><label>Payment status<select id="visitPaymentStatus"><option>Pending</option><option>Paid</option><option>Partial</option><option>Refunded</option><option>Cancelled</option></select></label><label class="full">Remarks<input id="visitNotes" maxlength="500" placeholder="Optional"></label><button class="btn btn-primary" type="submit">Submit visit</button><p id="visitMessage" class="message"></p></form>
           <form id="spendingForm" class="sub-panel"><h3>Record customer spending</h3><label>Visit date<input id="spendDate" type="date" required></label><label>Club<select id="spendVenue"><option>Pontoon Club</option><option>Pontoon Pulse</option><option>Vibe Club</option></select></label><label>Amount (USD)<input id="spendAmount" type="number" min="0" step="0.01" required></label><label>Category<select id="spendCategory"><option>bar</option><option>VIP booking</option><option>food</option><option>other</option></select></label><label>Description<input id="spendDescription" maxlength="200"></label><button class="btn btn-primary" type="submit">Submit spending</button><p id="spendMessage" class="message"></p></form>
         </div>
         <div class="history-grid"><div><h3>Visit history</h3><div id="visitHistory" class="history-list"></div></div><div><h3>Spending history</h3><div id="spendingHistory" class="history-list"></div></div></div>
