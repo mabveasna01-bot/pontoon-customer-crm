@@ -270,3 +270,13 @@ header.topbar > a.topbar-center-logo img{
     font-size:13px!important;
   }
 }
+
+
+/* Customer Database: align Register New Customer button to the left */
+#page-customers .section-head.responsive-head{
+  justify-content:flex-start!important;
+}
+#page-customers #showCustomerForm{
+  margin-right:auto!important;
+  margin-left:0!important;
+}
