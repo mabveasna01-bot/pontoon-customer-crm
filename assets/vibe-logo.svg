@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360">
+<rect width="360" height="360" fill="#000"/>
+<rect x="12" y="12" width="336" height="336" fill="none" stroke="#ffd000" stroke-width="4"/>
+<rect x="28" y="28" width="304" height="304" fill="none" stroke="#ffd000" stroke-width="4"/>
+<g fill="none" stroke="#ffd000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+<path d="M57 68 L120 180 L178 68"/><path d="M252 67 V181"/>
+<path d="M68 222 H112 C151 222 158 259 112 259 H68 V310 H115 C162 310 162 270 115 270 H68"/>
+<path d="M216 222 H300 M216 222 V310 M216 266 H294 M216 310 H300"/>
+</g>
+<circle cx="118" cy="78" r="11" fill="#ffd000"/>
+<text x="180" y="344" fill="#ffd000" font-family="Arial,sans-serif" font-size="24" text-anchor="middle" letter-spacing="2">PONTOON VIBE</text>
+</svg>
