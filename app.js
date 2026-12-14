@@ -5,7 +5,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_MRibeOGUvRRqXFVI2wWlaw_8xBm-kPM";
 const $ = id => document.getElementById(id);
 const db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let currentUser=null, profile=null, selectedCustomer=null;
-const isManager=()=>!!profile&&["supervisor","admin"].includes(profile.role);
+const isManager=()=>!!profile&&["supervisor","management","admin"].includes(profile.role);
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>"$"+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -21,7 +21,7 @@ async function loadProfile(){
   const {data,error}=await db.from("profiles").select("id,full_name,staff_id,email,role,active").eq("id",currentUser.id).single();
   if(error||!data)throw new Error("Staff profile not found. Contact management.");
   if(data.active!==true)throw new Error("Your staff account is inactive. Contact management.");
-  if(!["staff","supervisor","admin"].includes(data.role))throw new Error("Invalid staff role.");
+  if(!["staff","supervisor","management","admin"].includes(data.role))throw new Error("Invalid staff role.");
   profile=data;
 }
 function showApp(){
@@ -97,6 +97,8 @@ async function loadDashboard(){
   const music=countBy(customers,"preferred_music").slice(0,4),services=countBy(customers,"preferred_service").slice(0,4);
   $("preferenceMetrics").innerHTML=[...music.map(x=>metricRow("Music · "+x[0],x[1])),...services.map(x=>metricRow("Service · "+x[0],x[1]))].join("")||"<p class='muted small'>No preference data.</p>";
 }
+async function loadExtendedDashboard(){const {data,error}=await db.from("customers").select("id,customer_code,full_name,phone,customer_category,nationality,birthday,created_at");if(error){$("birthdayAlerts").textContent=error.message;return}const rows=data||[],now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1).toISOString().slice(0,10);$("statVip").textContent=rows.filter(c=>["VIP","VVIP"].includes((c.customer_category||"").toUpperCase())).length.toLocaleString();$("statRegular").textContent=rows.filter(c=>(c.customer_category||"").toUpperCase()==="REGULAR").length.toLocaleString();$("statNewMonth").textContent=rows.filter(c=>(c.created_at||"").slice(0,10)>=monthStart).length.toLocaleString();$("nationalityMetrics").innerHTML=countBy(rows,"nationality").slice(0,8).map(x=>metricRow(x[0],x[1])).join("")||"<p class='muted small'>No nationality data.</p>";const months=[];for(let n=5;n>=0;n--){const d=new Date(now.getFullYear(),now.getMonth()-n,1),key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");months.push({key,label:d.toLocaleString("en",{month:"short"}),count:rows.filter(c=>(c.created_at||"").slice(0,7)===key).length})}const max=Math.max(1,...months.map(x=>x.count));$("registrationTrend").innerHTML=months.map(m=>"<div class='trend-col'><b>"+m.count+"</b><span class='trend-track'><i style='height:"+Math.max(4,m.count/max*100)+"%'></i></span><small>"+m.label+"</small></div>").join("");const birthdays=rows.filter(c=>c.birthday).map(c=>{const b=new Date(c.birthday+"T00:00:00");let next=new Date(now.getFullYear(),b.getMonth(),b.getDate());if(next<new Date(now.getFullYear(),now.getMonth(),now.getDate()))next.setFullYear(now.getFullYear()+1);return {...c,days:Math.round((next-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000)}}).filter(c=>c.days<=30).sort((a,b)=>a.days-b.days);$("birthdayAlerts").innerHTML=birthdays.length?birthdays.map(c=>"<div class='birthday-row'><div><b>"+esc(c.full_name)+"</b><small>"+esc(c.customer_code)+" · "+esc(c.phone)+"</small></div><strong>"+(c.days===0?"Today":c.days+" days")+"</strong></div>").join(""):"<p class='muted small'>No birthdays in the next 30 days.</p>";  loadExtendedDashboard();
+}
 function countBy(rows,key){const m=new Map();rows.forEach(x=>{const k=x[key]||"Not specified";m.set(k,(m.get(k)||0)+1)});return [...m.entries()].sort((a,b)=>b[1]-a[1])}
 function metricRow(label,value){return `<div class="metric-row"><span>${esc(label)}</span><b>${Number(value).toLocaleString()}</b></div>`}
 $("dashboardVenue").addEventListener("change",loadDashboard);$("dashboardPeriod").addEventListener("change",loadDashboard);$("refreshDashboard").addEventListener("click",loadDashboard);
@@ -127,7 +129,7 @@ $("customerForm").addEventListener("submit",async e=>{
     const dup=await db.from("customers").select("id,customer_code,full_name").eq("phone",phone).limit(1);
     if(dup.data?.length){say("customerMessage",`This contact already exists (${dup.data[0].customer_code} · ${dup.data[0].full_name}). Search and open the existing profile instead of registering again.`,true);return}
   }
-  const payload={full_name:$("customerName").value.trim(),phone,age:Number($("customerAge").value),nationality:$("customerNationality").value.trim(),occupation:$("customerOccupation").value.trim(),preferred_music:$("customerMusic").value,preferred_service:$("customerService").value,social_media:$("customerSocial").value.trim()||null,social_media_account:$("customerSocialAccount").value.trim()||null,venue:$("customerVenue").value,customer_category:$("customerCategory").value,customer_source:$("customerSource").value||null,birthday:$("customerBirthday").value||null};
+  const payload={full_name:$("customerName").value.trim(),phone,gender:$("customerGender").value||null,email_address:$("customerEmail").value.trim()||null,assigned_pr:$("customerAssignedPr").value||null,age:Number($("customerAge").value),nationality:$("customerNationality").value.trim(),occupation:$("customerOccupation").value.trim(),preferred_music:$("customerMusic").value,preferred_service:$("customerService").value,social_media:$("customerSocial").value.trim()||null,social_media_account:$("customerSocialAccount").value.trim()||null,venue:$("customerVenue").value,customer_category:$("customerCategory").value,customer_source:$("customerSource").value||null,birthday:$("customerBirthday").value||null};
   const note=$("customerNotes").value.trim();
   let result;
   if(id)result=await db.from("customers").update(payload).eq("id",id);
@@ -143,7 +145,7 @@ async function openCustomer(id){
   const {data,error}=await db.from("customers").select("*").eq("id",id).single();if(error){alert(error.message);return}
   selectedCustomer=data;$("customerEditor").classList.add("hidden");$("customerDetail").classList.remove("hidden");
   $("detailName").textContent=data.full_name;$("detailMeta").textContent=`${data.customer_code} · ${data.phone} · ${data.venue}`;
-  $("customerId").value=data.id;$("customerCode").value=data.customer_code;$("customerName").value=data.full_name;$("customerPhone").value=data.phone;$("customerAge").value=data.age??"";
+  $("customerId").value=data.id;$("customerCode").value=data.customer_code;$("customerName").value=data.full_name;$("customerPhone").value=data.phone;$("customerGender").value=data.gender||"";$("customerEmail").value=data.email_address||"";$("customerAssignedPr").value=data.assigned_pr||"";$("customerAge").value=data.age??"";
   $("customerNationality").value=data.nationality||"";$("customerOccupation").value=data.occupation||"";$("customerMusic").value=data.preferred_music||"";$("customerService").value=data.preferred_service||"";
   $("customerSocial").value=data.social_media||"";$("customerSocialAccount").value=data.social_media_account||"";$("customerVenue").value=data.venue;$("customerCategory").value=data.customer_category||"";
   $("customerSource").value=data.customer_source||"";$("customerBirthday").value=data.birthday||"";
@@ -243,7 +245,7 @@ $("visitForm").addEventListener("submit",async e=>{
   e.preventDefault();if(!selectedCustomer)return;
   const banCheck=await db.from("customer_ban_cases").select("id").eq("customer_id",selectedCustomer.id).eq("status","banned").or(`ban_end.is.null,ban_end.gt.${new Date().toISOString()}`).limit(1);
   if(banCheck.data?.length){say("visitMessage","Visit blocked: this customer has an active ban. Contact management.",true);return}
-  const payload={customer_id:selectedCustomer.id,venue:$("visitVenue").value,visit_date:$("visitDate").value,guest_count:Number($("visitGuests").value),visit_type:"Club visit",visit_notes:$("visitNotes").value.trim()||null,created_by:currentUser.id};
+  const paymentStatus=$("visitPaymentStatus").value;if(paymentStatus==="Cancelled"){say("visitMessage","Cancelled bookings are not recorded as visits.",true);return;}const payload={customer_id:selectedCustomer.id,venue:$("visitVenue").value,visit_date:$("visitDate").value,visit_time:$("visitTime").value||null,table_number:$("visitTable").value?Number($("visitTable").value):null,booking_type:$("visitBookingType").value,assigned_pr:$("visitAssignedPr").value||null,total_spending:Number($("visitTotalSpending").value||0),payment_status:paymentStatus,guest_count:Number($("visitGuests").value),visit_type:"Club visit",visit_notes:$("visitNotes").value.trim()||null,remarks:$("visitNotes").value.trim()||null,created_by:currentUser.id};
   const {error}=await db.from("customer_visits").insert(payload);if(error){say("visitMessage",error.message,true);return}
   say("visitMessage","Visit successfully recorded.");$("visitGuests").value=1;$("visitNotes").value="";$("visitDate").value=today();
   await loadCustomerHistory(selectedCustomer.id);await loadDashboard();
