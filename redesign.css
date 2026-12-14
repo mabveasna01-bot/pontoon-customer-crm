@@ -46,3 +46,16 @@
   .topbar-center-logo{width:76px;height:34px}
   .topbar-center-logo img{max-height:29px}
 }
+
+
+/* Compact centered logo — smaller header footprint */
+.topbar-center-logo{width:72px;height:30px}
+.topbar-center-logo img{max-width:100%;max-height:24px;object-fit:contain}
+@media(max-width:760px){
+  .topbar-center-logo{width:64px;height:28px}
+  .topbar-center-logo img{max-height:22px}
+}
+@media(max-width:480px){
+  .topbar-center-logo{width:56px;height:26px}
+  .topbar-center-logo img{max-height:20px}
+}
