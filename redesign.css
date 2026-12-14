@@ -291,3 +291,5 @@ header.topbar > a.topbar-center-logo img{
 .staff-profile-card .message{grid-column:1/-1;margin:0;font-size:11px;color:#d9e7ff}
 #prPerformanceList table{width:100%;border-collapse:collapse}#prPerformanceList th,#prPerformanceList td{padding:12px;text-align:left;border-bottom:1px solid #e8edf4;font-size:13px}
 @media(max-width:520px){.staff-profile-card{grid-template-columns:48px 1fr auto}.staff-profile-card>img{width:46px;height:46px}.staff-photo-upload{grid-column:3}.staff-photo-pick{grid-column:2;grid-row:2}.staff-profile-card .message{grid-column:1/-1}}
+
+.pr-stat-grid{margin:18px 0 22px}.pr-stat-grid .stat-card strong{font-size:clamp(20px,3vw,30px)}#page-pontoon-pr .filter-strip{margin:14px 0}
