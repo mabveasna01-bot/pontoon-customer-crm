@@ -198,13 +198,20 @@ header.topbar > a.topbar-center-logo img{
 @media(max-width:900px){#welcomeMenu.welcome-menu{grid-template-columns:1fr!important}#welcomeMenu .welcome-photo,#welcomeMenu .welcome-panel{grid-column:1;grid-row:auto}}
 
 
-/* Always-accessible return control while a CRM section is open */
-#backToMenuBtn{
-  position:fixed!important;right:24px!important;bottom:24px!important;z-index:10000!important;
-  display:inline-flex;align-items:center;justify-content:center;gap:8px;
-  min-height:48px;padding:12px 20px!important;border-radius:999px!important;
-  background:#18365f!important;color:#fff!important;border:1px solid #8fb7f6!important;
-  box-shadow:0 8px 28px rgba(0,0,0,.32)!important;font-weight:700;cursor:pointer;
+/* Keep Back to Menu in the page header, on the right below the Management Overview area */
+.page-heading-actions{
+  display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:10px;
 }
-#backToMenuBtn:hover{background:#28558d!important;transform:translateY(-2px)}
-@media(max-width:600px){#backToMenuBtn{right:14px!important;bottom:14px!important;min-height:46px;padding:11px 16px!important}}
+#backToMenuBtn{
+  position:static!important;z-index:2;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:10px 18px!important;border-radius:10px!important;
+  background:#18365f!important;color:#fff!important;border:1px solid #8fb7f6!important;
+  box-shadow:0 5px 16px rgba(0,0,0,.22)!important;font-weight:700;cursor:pointer;
+  white-space:nowrap;
+}
+#backToMenuBtn:hover{background:#28558d!important;transform:translateY(-1px)}
+@media(max-width:600px){
+  .page-heading-actions{align-items:flex-end;gap:8px}
+  #backToMenuBtn{min-height:42px;padding:9px 14px!important}
+}
