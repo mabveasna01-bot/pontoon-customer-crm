@@ -1,0 +1,32 @@
+-- Pontoon CRM management expansion v1 (already applied to project kgdeppfywumdcugieotz)
+-- Additive-only: no existing rows or tables are removed.
+alter table public.customers add column if not exists gender text, add column if not exists assigned_pr text, add column if not exists email_address text;
+alter table public.customer_visits add column if not exists visit_time time, add column if not exists table_number smallint, add column if not exists booking_type text, add column if not exists assigned_pr text, add column if not exists total_spending numeric(12,2) not null default 0, add column if not exists payment_status text not null default 'Pending', add column if not exists remarks text;
+alter table public.customer_visits add constraint customer_visits_table_number_check check (table_number is null or table_number between 1 and 20);
+alter table public.customer_visits add constraint customer_visits_payment_status_check check (payment_status in ('Pending','Paid','Partial','Refunded','Cancelled'));
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('staff','supervisor','management','admin'));
+create table if not exists public.staff (profile_id uuid primary key references public.profiles(id) on delete cascade, position text, department text, profile_photo_path text, account_status text not null default 'Active' check(account_status in ('Active','Inactive','Suspended')), created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+alter table public.staff enable row level security;
+drop policy if exists "Staff can view own staff profile" on public.staff;
+create policy "Staff can view own staff profile" on public.staff for select to authenticated using(profile_id=(select auth.uid()));
+drop policy if exists "Management can manage staff profiles" on public.staff;
+create policy "Management can manage staff profiles" on public.staff for all to authenticated using(exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('management','admin'))) with check(exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('management','admin')));
+create table if not exists public.customer_categories (id uuid primary key default gen_random_uuid(), name text not null unique, description text, is_active boolean not null default true, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+alter table public.customer_categories enable row level security;
+drop policy if exists "Authenticated can view customer categories" on public.customer_categories;
+create policy "Authenticated can view customer categories" on public.customer_categories for select to authenticated using(true);
+drop policy if exists "Management can manage customer categories" on public.customer_categories;
+create policy "Management can manage customer categories" on public.customer_categories for all to authenticated using(exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('management','admin'))) with check(exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('management','admin')));
+insert into public.customer_categories(name,description) values('Regular','Regular customer'),('VIP','VIP customer'),('VVIP','Very important VIP customer'),('Banned','Customer restricted by management') on conflict(name) do nothing;
+create table if not exists public.banned_customers (id uuid primary key default gen_random_uuid(), customer_id uuid not null references public.customers(id) on delete restrict, reason text not null, banned_at timestamptz not null default now(), banned_by uuid not null references public.profiles(id), lifted_at timestamptz, lifted_by uuid references public.profiles(id), created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+alter table public.banned_customers enable row level security;
+drop policy if exists "Management can view banned customer records" on public.banned_customers;
+create policy "Management can view banned customer records" on public.banned_customers for select to authenticated using(exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('management','admin','supervisor')));
+drop policy if exists "Management can manage banned customer records" on public.banned_customers;
+create policy "Management can manage banned customer records" on public.banned_customers for all to authenticated using(exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('management','admin'))) with check(exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('management','admin')));
+create index if not exists customers_assigned_pr_idx on public.customers(assigned_pr);
+create index if not exists customers_category_idx on public.customers(customer_category);
+create index if not exists customers_nationality_idx on public.customers(nationality);
+create index if not exists customer_visits_visit_date_idx on public.customer_visits(visit_date);
+create index if not exists customer_visits_assigned_pr_idx on public.customer_visits(assigned_pr);
