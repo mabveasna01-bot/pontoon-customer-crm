@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240">
+<rect width="600" height="240" fill="#000"/>
+<path d="M24 137 C48 137 48 90 72 90 C94 90 95 184 116 184 C137 184 141 24 162 24 C184 24 186 214 207 214 C229 214 232 77 253 77 C274 77 278 169 298 169 C318 169 322 137 345 137" fill="none" stroke="#f0192b" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="365" y="112" fill="#fff" font-family="Arial,sans-serif" font-size="48" font-weight="300">Pontoon</text>
+<text x="365" y="166" fill="#fff" font-family="Arial,sans-serif" font-size="48" font-weight="300">pulse</text>
+<g fill="#f0192b"><circle cx="518" cy="159" r="4"/><circle cx="540" cy="159" r="4"/><circle cx="562" cy="159" r="4"/><circle cx="584" cy="159" r="4"/></g>
+</svg>
