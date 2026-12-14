@@ -313,12 +313,62 @@ $("bookingForm").addEventListener("submit",async e=>{
   const {error}=await db.from("vip_bookings").insert({booking_id,created_by:currentUser.id,customer_name:$("bookingCustomer").value.trim(),phone:$("bookingPhone").value.trim(),event_date:$("bookingDate").value,booking_time:$("bookingTime").value||null,booking_type:$("bookingType").value,table_number:$("bookingTable").value.trim(),guest_count:guests,minimum_spend:minimum,deposit,special_requests:$("bookingRequests").value.trim(),status:"Pending",venue:$("bookingVenue").value});
   if(error){say("bookingMessage",error.message,true);return}say("bookingMessage",`Booking ${booking_id} submitted.`);e.target.reset();$("bookingDate").value=today();$("bookingGuests").value=5;$("bookingTime").value="21:00";await loadBookings();
 });
-async function loadStaff(){
-  if(!isManager())return;const box=$("staffList");box.innerHTML="<p class='muted'>Loading…</p>";
-  const {data,error}=await db.rpc("admin_list_staff");if(error){box.textContent=error.message+" — run the staff admin SQL migration first.";return}
-  box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>`}</td></tr>`).join("")}</tbody></table>`;
-  box.querySelectorAll("[data-staff]").forEach(b=>b.addEventListener("click",async()=>{const active=b.dataset.active!=="true";if(!confirm(`${active?"Reactivate":"Deactivate"} this account?`))return;const {error}=await db.rpc("admin_set_staff_active",{p_user_id:b.dataset.staff,p_active:active});if(error)alert(error.message);else loadStaff()}));
+let pendingStaffRemovalId=null;
+function closeStaffRemoveVerify(){
+  pendingStaffRemovalId=null;
+  $("staffRemoveVerify").classList.add("hidden");
+  $("staffVerifyCode").classList.add("hidden");
+  $("confirmStaffRemove").classList.add("hidden");
+  $("staffVerifyCode").value="";
+  $("staffVerifyMessage").textContent="";
+  $("sendStaffVerifyCode").disabled=false;
 }
+async function loadStaff(){
+  if(!isManager())return;
+  const box=$("staffList");box.innerHTML="<p class='muted'>Loading…</p>";
+  const {data,error}=await db.rpc("admin_list_staff");
+  if(error){box.textContent=error.message;return}
+  const canRemove=["management","admin"].includes(profile?.role);
+  box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>${canRemove&&x.role==="staff"&&x.active?` <button class="table-action staff-remove-btn" data-remove-staff="${x.id}" style="color:#b42318;font-weight:700">Remove</button>`:""}`}</td></tr>`).join("")}</tbody></table>`;
+  box.querySelectorAll("[data-staff]").forEach(b=>b.addEventListener("click",async()=>{const active=b.dataset.active!=="true";if(!confirm(`${active?"Reactivate":"Deactivate"} this account?`))return;const {error}=await db.rpc("admin_set_staff_active",{p_user_id:b.dataset.staff,p_active:active});if(error)alert(error.message);else loadStaff()}));
+  box.querySelectorAll("[data-remove-staff]").forEach(b=>b.addEventListener("click",()=>{
+    if(!["management","admin"].includes(profile?.role))return;
+    pendingStaffRemovalId=b.dataset.removeStaff;
+    $("staffVerifyEmail").textContent=profile.email||currentUser.email||"your signed-in account";
+    $("staffRemoveVerify").classList.remove("hidden");
+    $("staffVerifyCode").classList.add("hidden");
+    $("confirmStaffRemove").classList.add("hidden");
+    $("sendStaffVerifyCode").classList.remove("hidden");
+    $("staffVerifyMessage").textContent="A verification code is required before this staff account can be removed.";
+  }));
+}
+$("sendStaffVerifyCode").addEventListener("click",async()=>{
+  if(!pendingStaffRemovalId||!["management","admin"].includes(profile?.role))return;
+  const btn=$("sendStaffVerifyCode");btn.disabled=true;$("staffVerifyMessage").textContent="Sending code to your signed-in Management/Admin Gmail…";
+  const {error}=await db.auth.reauthenticate();
+  btn.disabled=false;
+  if(error){$("staffVerifyMessage").textContent="Could not send verification code: "+error.message;return}
+  $("staffVerifyCode").classList.remove("hidden");
+  $("confirmStaffRemove").classList.remove("hidden");
+  $("staffVerifyMessage").textContent="Verification code sent. Please check your Gmail inbox and spam folder.";
+});
+$("confirmStaffRemove").addEventListener("click",async()=>{
+  if(!pendingStaffRemovalId||!["management","admin"].includes(profile?.role))return;
+  const token=$("staffVerifyCode").value.trim();
+  if(!/^\d{6}$/.test(token)){$("staffVerifyMessage").textContent="Please enter the 6-digit verification code.";return}
+  const btn=$("confirmStaffRemove");btn.disabled=true;$("staffVerifyMessage").textContent="Verifying code…";
+  const email=profile.email||currentUser.email;
+  const {error:verifyError}=await db.auth.verifyOtp({email,token,type:"reauthentication"});
+  if(verifyError){btn.disabled=false;$("staffVerifyMessage").textContent="Verification failed: "+verifyError.message;return}
+  $("staffVerifyMessage").textContent="Verified. Removing staff access…";
+  const {error}=await db.rpc("admin_remove_staff",{p_user_id:pendingStaffRemovalId});
+  btn.disabled=false;
+  if(error){$("staffVerifyMessage").textContent="Could not remove account: "+error.message;return}
+  closeStaffRemoveVerify();
+  alert("Staff account removed. Login access has been disabled; historical records are preserved.");
+  await loadStaff();
+});
+$("cancelStaffRemove").addEventListener("click",closeStaffRemoveVerify);
 $("refreshStaff").addEventListener("click",loadStaff);
 async function restore(){if(!db)return;const {data}=await db.auth.getSession();if(data.session){currentUser=data.session.user;try{await loadProfile();showApp()}catch(err){await db.auth.signOut();say("loginMessage",err.message,true)}}}
 restore();
