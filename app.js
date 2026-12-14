@@ -355,7 +355,7 @@ $("sendStaffVerifyCode").addEventListener("click",async()=>{
 $("confirmStaffRemove").addEventListener("click",async()=>{
   if(!pendingStaffRemovalId||!["management","admin"].includes(profile?.role))return;
   const token=$("staffVerifyCode").value.trim();
-  if(!/^\d{6}$/.test(token)){$("staffVerifyMessage").textContent="Please enter the 6-digit verification code.";return}
+  if(!/^\d{8}$/.test(token)){$("staffVerifyMessage").textContent="Please enter the 8-digit verification code.";return}
   const btn=$("confirmStaffRemove");btn.disabled=true;$("staffVerifyMessage").textContent="Verifying code…";
   const email=profile.email||currentUser.email;
   const {error:verifyError}=await db.auth.verifyOtp({email,token,type:"reauthentication"});
