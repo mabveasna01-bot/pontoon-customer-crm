@@ -28,13 +28,14 @@ function showApp(){
   $("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");
   $("headerUser").textContent=profile.full_name||currentUser.email;$("welcomeLine").textContent=`Signed in as ${profile.full_name||currentUser.email}`;$("roleBadge").textContent=profile.role.toUpperCase();
   document.querySelectorAll(".manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
-  $("customerScope").textContent=isManager()?"Management view: all customers allowed by policy.":"Staff view: customers assigned to your account.";
+  $("customerScope").textContent=isManager()?"Management view: all customers allowed by policy.":"Staff view: only customers you registered.";
   $("welcomeMenu").classList.remove("hidden");
   document.querySelectorAll("#appView .page, #appView .page-heading, #appView .main-nav").forEach(x=>x.classList.add("hidden"));
   document.querySelectorAll(".welcome-menu-item.manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
+  document.querySelectorAll(".welcome-menu-item[data-welcome-page]").forEach(x=>x.classList.toggle("hidden",profile.role==="staff"&&x.dataset.welcomePage!=="customers"));
 }
 function goPage(page){
-  const allowed=["overview","customers","visits","bookings"];
+  const allowed=profile?.role==="staff"?["customers"]:["overview","customers","visits","bookings"];
   if(isManager())allowed.push("bans","staff");
   if(!allowed.includes(page))return;
   $("welcomeMenu").classList.add("hidden");
@@ -140,6 +141,7 @@ function customerMarkup(c){return `<tr><td><b>${esc(c.customer_code)}</b></td><t
 async function searchCustomers(term,venue=""){
   let q=db.from("customers").select("*").order("created_at",{ascending:false}).limit(500);
   if(venue)q=q.eq("venue",venue);
+  if(profile?.role==="staff")q=q.eq("created_by",currentUser.id);
   if(term){const t=term.replace(/[,%()]/g," ").trim();q=q.or(`full_name.ilike.%${t}%,phone.ilike.%${t}%,customer_code.ilike.%${t}%`)}
   return await q;
 }
