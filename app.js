@@ -41,7 +41,8 @@ function goPage(page){
 }
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.go)));
-document.querySelectorAll("[data-welcome-page]").forEach(b=>b.addEventListener("click",()=>{ $("welcomeMenu").classList.add("hidden"); document.querySelectorAll("#appView .page, #appView .page-heading, #appView .main-nav").forEach(x=>x.classList.remove("hidden")); goPage(b.dataset.welcomePage); }));
+document.querySelectorAll("[data-welcome-page]").forEach(b=>b.addEventListener("click",()=>{ $("welcomeMenu").classList.add("hidden"); $("page-heading")?.classList.remove("hidden"); document.querySelectorAll("#appView .page-heading, #appView .page").forEach(x=>x.classList.remove("hidden")); $("mainNav")?.classList.add("hidden"); goPage(b.dataset.welcomePage); }));
+$("backToMenuBtn").addEventListener("click",()=>{ document.querySelectorAll("#appView .page").forEach(x=>x.classList.add("hidden")); $("pageTitle").textContent="MENU"; $("page-heading")?.classList.add("hidden"); document.querySelectorAll("#appView .page-heading").forEach(x=>x.classList.add("hidden")); $("welcomeMenu").classList.remove("hidden"); });
 
 $("registerForm").addEventListener("submit",async e=>{
   e.preventDefault();const password=$("registerPassword").value;if(password!==$("registerConfirm").value){say("registerMessage","Passwords do not match.",true);return}
