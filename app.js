@@ -27,16 +27,19 @@ async function loadProfile(){
 function showApp(){
   $("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");
   $("headerUser").textContent=profile.full_name||currentUser.email;$("welcomeLine").textContent=`Signed in as ${profile.full_name||currentUser.email}`;$("roleBadge").textContent=profile.role.toUpperCase();
+  loadMyStaffPhoto();
   document.querySelectorAll(".manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
   $("customerScope").textContent=isManager()?"Management view: all customers allowed by policy.":"Staff view: only customers you registered.";
   $("welcomeMenu").classList.remove("hidden");
   document.querySelectorAll("#appView .page, #appView .page-heading, #appView .main-nav").forEach(x=>x.classList.add("hidden"));
   document.querySelectorAll(".welcome-menu-item.manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
   document.querySelectorAll(".welcome-menu-item[data-welcome-page]").forEach(x=>x.classList.toggle("hidden",profile.role==="staff"&&x.dataset.welcomePage!=="customers"));
+  document.querySelectorAll(".admin-management-only").forEach(x=>x.classList.toggle("hidden",!["management","admin"].includes(profile.role)));
 }
 function goPage(page){
   const allowed=profile?.role==="staff"?["customers"]:["overview","customers","visits","bookings"];
-  if(isManager())allowed.push("bans","staff");
+  if(isManager())allowed.push("bans");
+  if(["management","admin"].includes(profile?.role))allowed.push("staff");
   if(!allowed.includes(page))return;
   $("welcomeMenu").classList.add("hidden");
   document.querySelectorAll("#appView .page").forEach(x=>x.classList.add("hidden"));
@@ -55,7 +58,7 @@ function goPage(page){
   if(page==="customers")loadCustomers();
   if(page==="bookings")loadBookings();
   if(page==="bans"&&isManager())loadBanCases();
-  if(page==="staff"&&isManager())loadStaff();
+  if(page==="staff"&&["management","admin"].includes(profile?.role))loadStaff();
 }
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.go)));
@@ -82,6 +85,48 @@ $("loginForm").addEventListener("submit",async e=>{
 });
 $("forgotPasswordBtn").addEventListener("click",async()=>{const email=$("loginEmail").value.trim();if(!email){say("loginMessage","Enter your email first.",true);return}const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.href});say("loginMessage",error?error.message:"If this email is registered, a reset link will be sent.",!!error)});
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();location.reload()});
+
+
+async function loadMyStaffPhoto(){
+  const img=$("staffProfilePhoto");if(!img)return;
+  $("staffProfileName").textContent=profile?.full_name||"My staff profile";
+  img.hidden=true;img.removeAttribute("src");
+  const {data,error}=await db.from("staff_profile_photos").select("photo_path").eq("user_id",currentUser.id).maybeSingle();
+  if(error){say("staffProfilePhotoMessage",error.message,true);return}
+  if(!data?.photo_path)return;
+  const signed=await db.storage.from("pontoon-staff-photos").createSignedUrl(data.photo_path,3600);
+  if(!signed.error){img.src=signed.data.signedUrl;img.hidden=false}
+}
+$("uploadStaffProfilePhoto").addEventListener("click",async()=>{
+  const file=$("staffProfilePhotoInput").files?.[0];
+  if(!file){say("staffProfilePhotoMessage","Please choose a profile photo first.",true);return}
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){say("staffProfilePhotoMessage","Please use JPG, PNG or WebP.",true);return}
+  if(file.size>5*1024*1024){say("staffProfilePhotoMessage","Photo must be 5 MB or smaller.",true);return}
+  const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[file.type],path=`${currentUser.id}/profile.${ext}`;
+  say("staffProfilePhotoMessage","Uploading profile photo…");
+  const {error:uploadError}=await db.storage.from("pontoon-staff-photos").upload(path,file,{upsert:true,contentType:file.type});
+  if(uploadError){say("staffProfilePhotoMessage",uploadError.message,true);return}
+  const {error:saveError}=await db.from("staff_profile_photos").upsert({user_id:currentUser.id,photo_path:path,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  if(saveError){say("staffProfilePhotoMessage",saveError.message,true);return}
+  say("staffProfilePhotoMessage","Profile photo uploaded successfully.");
+  await loadMyStaffPhoto();
+});
+async function loadPrPerformance(venue,since){
+  if(!["management","admin"].includes(profile?.role))return;
+  const box=$("prPerformanceList");if(!box)return;
+  let q=db.from("customers").select("created_by,created_at,venue").limit(10000);
+  if(venue)q=q.eq("venue",venue);
+  const {data,error}=await q;
+  if(error){box.textContent=error.message;return}
+  const rows=(data||[]).filter(c=>!since||c.created_at?.slice(0,10)>=since.slice(0,10));
+  const counts=new Map();rows.forEach(c=>{if(c.created_by)counts.set(c.created_by,(counts.get(c.created_by)||0)+1)});
+  const ids=[...counts.keys()];
+  if(!ids.length){box.innerHTML="<p class='muted'>No PR registrations recorded for this period.</p>";return}
+  const {data:staff,error:staffError}=await db.from("profiles").select("id,full_name,staff_id,role,active").in("id",ids);
+  if(staffError){box.textContent=staffError.message;return}
+  const ranked=(staff||[]).map(s=>({...s,registered:counts.get(s.id)||0})).sort((a,b)=>b.registered-a.registered);
+  box.innerHTML=`<table><thead><tr><th>Rank</th><th>PR / Staff</th><th>Staff ID</th><th>Customers Registered</th><th>Status</th></tr></thead><tbody>${ranked.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.full_name)}</td><td>${esc(s.staff_id||"—")}</td><td><b>${s.registered}</b></td><td>${s.active?"Active":"Inactive"}</td></tr>`).join("")}</tbody></table>`;
+}
 
 async function loadDashboard(){
   const venue=$("dashboardVenue").value,period=$("dashboardPeriod").value;
@@ -130,6 +175,7 @@ async function loadDashboard(){
   const music=countBy(customers,"preferred_music").slice(0,4),services=countBy(customers,"preferred_service").slice(0,4);
   $("preferenceMetrics").innerHTML=[...music.map(x=>metricRow("Music · "+x[0],x[1])),...services.map(x=>metricRow("Service · "+x[0],x[1]))].join("")||"<p class='muted small'>No preference data.</p>";
   loadExtendedDashboard();
+  loadPrPerformance(venue,since);
 }
 async function loadExtendedDashboard(){const {data,error}=await db.from("customers").select("id,customer_code,full_name,phone,customer_category,nationality,birthday,created_at");if(error){$("birthdayAlerts").textContent=error.message;return}const rows=data||[],now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1).toISOString().slice(0,10);$("statVip").textContent=rows.filter(c=>["VIP","VVIP"].includes((c.customer_category||"").toUpperCase())).length.toLocaleString();$("statRegular").textContent=rows.filter(c=>(c.customer_category||"").toUpperCase()==="REGULAR").length.toLocaleString();$("statNewMonth").textContent=rows.filter(c=>(c.created_at||"").slice(0,10)>=monthStart).length.toLocaleString();$("nationalityMetrics").innerHTML=countBy(rows,"nationality").slice(0,8).map(x=>metricRow(x[0],x[1])).join("")||"<p class='muted small'>No nationality data.</p>";const months=[];for(let n=5;n>=0;n--){const d=new Date(now.getFullYear(),now.getMonth()-n,1),key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");months.push({key,label:d.toLocaleString("en",{month:"short"}),count:rows.filter(c=>(c.created_at||"").slice(0,7)===key).length})}const max=Math.max(1,...months.map(x=>x.count));$("registrationTrend").innerHTML=months.map(m=>"<div class='trend-col'><b>"+m.count+"</b><span class='trend-track'><i style='height:"+Math.max(4,m.count/max*100)+"%'></i></span><small>"+m.label+"</small></div>").join("");const birthdays=rows.filter(c=>c.birthday).map(c=>{const b=new Date(c.birthday+"T00:00:00");let next=new Date(now.getFullYear(),b.getMonth(),b.getDate());if(next<new Date(now.getFullYear(),now.getMonth(),now.getDate()))next.setFullYear(now.getFullYear()+1);return {...c,days:Math.round((next-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000)}}).filter(c=>c.days<=30).sort((a,b)=>a.days-b.days);$("birthdayAlerts").innerHTML=birthdays.length?birthdays.map(c=>"<div class='birthday-row'><div><b>"+esc(c.full_name)+"</b><small>"+esc(c.customer_code)+" · "+esc(c.phone)+"</small></div><strong>"+(c.days===0?"Today":c.days+" days")+"</strong></div>").join(""):"<p class='muted small'>No birthdays in the next 30 days.</p>";
 }
@@ -323,7 +369,7 @@ $("bookingForm").addEventListener("submit",async e=>{
   if(error){say("bookingMessage",error.message,true);return}say("bookingMessage",`Booking ${booking_id} submitted.`);e.target.reset();$("bookingDate").value=today();$("bookingGuests").value=5;$("bookingTime").value="21:00";await loadBookings();
 });
 async function loadStaff(){
-  if(!isManager())return;
+  if(!["management","admin"].includes(profile?.role))return;
   const box=$("staffList");box.innerHTML="<p class='muted'>Loading…</p>";
   const {data,error}=await db.rpc("admin_list_staff");
   if(error){box.textContent=error.message;return}
