@@ -39,7 +39,7 @@ function showApp(){
 function goPage(page){
   const allowed=profile?.role==="staff"?["customers"]:["overview","customers","visits","bookings"];
   if(isManager())allowed.push("bans");
-  if(["management","admin"].includes(profile?.role))allowed.push("staff");
+  if(["management","admin"].includes(profile?.role))allowed.push("staff","pontoon-pr");
   if(!allowed.includes(page))return;
   $("welcomeMenu").classList.add("hidden");
   document.querySelectorAll("#appView .page").forEach(x=>x.classList.add("hidden"));
@@ -50,7 +50,7 @@ function goPage(page){
   document.querySelectorAll("#appView .main-nav").forEach(x=>x.classList.add("hidden"));
   document.querySelectorAll(".nav-btn").forEach(x=>x.classList.toggle("active",x.dataset.page===page));
   $("pageTitle").textContent="Management Overview";
-  const functionTitle=({overview:"Dashboard",customers:"Customer Database",visits:"Visit History",bookings:"VIP Booking",bans:"Ban & Incident Review",staff:"Staff Account"})[page]||"";
+  const functionTitle=({overview:"Dashboard",customers:"Customer Database",visits:"Visit History",bookings:"VIP Booking",bans:"Ban & Incident Review",staff:"Staff Account","pontoon-pr":"Pontoon PR"})[page]||"";
   const subtitle=$("selectedFunctionTitle");
   subtitle.textContent=functionTitle;
   subtitle.classList.toggle("hidden",!functionTitle||page==="overview");
@@ -59,6 +59,7 @@ function goPage(page){
   if(page==="bookings")loadBookings();
   if(page==="bans"&&isManager())loadBanCases();
   if(page==="staff"&&["management","admin"].includes(profile?.role))loadStaff();
+  if(page==="pontoon-pr"&&["management","admin"].includes(profile?.role))loadPontoonPR();
 }
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.go)));
@@ -368,6 +369,45 @@ $("bookingForm").addEventListener("submit",async e=>{
   const {error}=await db.from("vip_bookings").insert({booking_id,created_by:currentUser.id,customer_name:$("bookingCustomer").value.trim(),phone:$("bookingPhone").value.trim(),event_date:$("bookingDate").value,booking_time:$("bookingTime").value||null,booking_type:$("bookingType").value,table_number:$("bookingTable").value.trim(),guest_count:guests,minimum_spend:minimum,deposit,special_requests:$("bookingRequests").value.trim(),status:"Pending",venue:$("bookingVenue").value});
   if(error){say("bookingMessage",error.message,true);return}say("bookingMessage",`Booking ${booking_id} submitted.`);e.target.reset();$("bookingDate").value=today();$("bookingGuests").value=5;$("bookingTime").value="21:00";await loadBookings();
 });
+
+async function loadPontoonPR(){
+  if(!["management","admin"].includes(profile?.role))return;
+  const box=$("pontoonPRList");if(!box)return;
+  box.innerHTML="<p class='muted'>Loading PR performance…</p>";
+  const venue=$("prVenue").value,period=$("prPeriod").value,since=period==="all"?null:dateAgo(Number(period));
+  let customersQuery=db.from("customers").select("id,created_by,owner_staff_id,created_at,venue").limit(10000);
+  if(venue)customersQuery=customersQuery.eq("venue",venue);
+  let visitsQuery=db.from("customer_visits").select("customer_id,visit_date,venue").limit(20000);
+  if(venue)visitsQuery=visitsQuery.eq("venue",venue);
+  const [staffResult,customersResult,visitsResult]=await Promise.all([
+    db.from("profiles").select("id,full_name,staff_id,role,active").in("role",["staff","pr"]),
+    customersQuery,visitsQuery
+  ]);
+  const error=staffResult.error||customersResult.error||visitsResult.error;
+  if(error){box.textContent=error.message;return}
+  const staff=(staffResult.data||[]).filter(s=>s.role==="staff"||s.role==="pr");
+  const customers=(customersResult.data||[]).filter(c=>!since||c.created_at?.slice(0,10)>=since);
+  const byPr=new Map(staff.map(s=>[s.id,{...s,registered:0,visits:0}]));
+  const customerOwner=new Map();
+  customers.forEach(c=>{
+    const owner=c.created_by||c.owner_staff_id;
+    if(owner&&byPr.has(owner)){byPr.get(owner).registered++;customerOwner.set(c.id,owner)}
+  });
+  const allVisits=(visitsResult.data||[]).filter(v=>!since||v.visit_date>=since);
+  allVisits.forEach(v=>{const owner=customerOwner.get(v.customer_id);if(owner)byPr.get(owner).visits++});
+  const ranked=[...byPr.values()].sort((a,b)=>b.registered-a.registered||b.visits-a.visits||a.full_name.localeCompare(b.full_name));
+  const totalCustomers=ranked.reduce((n,s)=>n+s.registered,0),totalVisits=ranked.reduce((n,s)=>n+s.visits,0),top=ranked[0];
+  $("prTotalStaff").textContent=staff.length.toLocaleString();
+  $("prTotalCustomers").textContent=totalCustomers.toLocaleString();
+  $("prTotalVisits").textContent=totalVisits.toLocaleString();
+  $("prTopName").textContent=top&&top.registered?top.full_name:"—";
+  $("prTopCount").textContent=top&&top.registered?top.registered+" customers registered":"No registrations in this period";
+  box.innerHTML=ranked.length?`<table><thead><tr><th>Rank</th><th>PR Name</th><th>Staff ID</th><th>Customers Registered</th><th>Recorded Visits</th><th>Status</th></tr></thead><tbody>${ranked.map((s,i)=>`<tr><td>${i+1}</td><td><b>${esc(s.full_name)}</b></td><td>${esc(s.staff_id||"—")}</td><td>${s.registered.toLocaleString()}</td><td>${s.visits.toLocaleString()}</td><td>${s.active?"Active":"Inactive"}</td></tr>`).join("")}</tbody></table>`:"<p class='muted'>No PR / staff accounts found.</p>";
+}
+$("refreshPontoonPR").addEventListener("click",loadPontoonPR);
+$("prVenue").addEventListener("change",loadPontoonPR);
+$("prPeriod").addEventListener("change",loadPontoonPR);
+
 async function loadStaff(){
   if(!["management","admin"].includes(profile?.role))return;
   const box=$("staffList");box.innerHTML="<p class='muted'>Loading…</p>";
