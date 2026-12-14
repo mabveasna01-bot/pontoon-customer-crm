@@ -228,3 +228,10 @@ header.topbar > a.topbar-center-logo img{
   margin-left:auto!important;
   margin-right:auto!important;
 }
+
+/* Selected section title appears directly beneath the fixed Management Overview heading */
+#appView .page-heading .selected-function-title{
+  display:block;width:100%;margin:4px auto 0!important;
+  text-align:center!important;font-size:20px;line-height:1.25;
+  font-weight:800;letter-spacing:.01em;color:#3978c8;
+}
