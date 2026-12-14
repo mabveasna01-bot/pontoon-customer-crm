@@ -29,7 +29,9 @@ function showApp(){
   $("headerUser").textContent=profile.full_name||currentUser.email;$("welcomeLine").textContent=`Signed in as ${profile.full_name||currentUser.email}`;$("roleBadge").textContent=profile.role.toUpperCase();
   document.querySelectorAll(".manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
   $("customerScope").textContent=isManager()?"Management view: all customers allowed by policy.":"Staff view: customers assigned to your account.";
-  goPage("overview");
+  $("welcomeMenu").classList.remove("hidden");
+  document.querySelectorAll("#appView .page, #appView .page-heading, #appView .main-nav").forEach(x=>x.classList.add("hidden"));
+  document.querySelectorAll(".welcome-menu-item.manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
 }
 function goPage(page){
   document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));$("page-"+page)?.classList.remove("hidden");
@@ -39,6 +41,7 @@ function goPage(page){
 }
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.go)));
+document.querySelectorAll("[data-welcome-page]").forEach(b=>b.addEventListener("click",()=>{ $("welcomeMenu").classList.add("hidden"); document.querySelectorAll("#appView .page, #appView .page-heading, #appView .main-nav").forEach(x=>x.classList.remove("hidden")); goPage(b.dataset.welcomePage); }));
 
 $("registerForm").addEventListener("submit",async e=>{
   e.preventDefault();const password=$("registerPassword").value;if(password!==$("registerConfirm").value){say("registerMessage","Passwords do not match.",true);return}
