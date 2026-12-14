@@ -34,15 +34,32 @@ function showApp(){
   document.querySelectorAll(".welcome-menu-item.manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
 }
 function goPage(page){
-  document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));$("page-"+page)?.classList.remove("hidden");
+  const allowed=["overview","customers","visits","bookings"];
+  if(isManager())allowed.push("bans","staff");
+  if(!allowed.includes(page))return;
+  $("welcomeMenu").classList.add("hidden");
+  document.querySelectorAll("#appView .page").forEach(x=>x.classList.add("hidden"));
+  const selected=$("page-"+page);
+  if(!selected)return;
+  selected.classList.remove("hidden");
+  document.querySelectorAll("#appView .page-heading").forEach(x=>x.classList.remove("hidden"));
+  document.querySelectorAll("#appView .main-nav").forEach(x=>x.classList.add("hidden"));
   document.querySelectorAll(".nav-btn").forEach(x=>x.classList.toggle("active",x.dataset.page===page));
   $("pageTitle").textContent=({overview:"Management Overview",customers:"Customer Database",visits:"Returning Customer Check-in",bookings:"VIP Bookings",bans:"Customer Incident & Ban Review",staff:"Staff Accounts"})[page]||"Overview";
-  if(page==="overview")loadDashboard();if(page==="customers")loadCustomers();if(page==="bookings")loadBookings();if(page==="bans"&&isManager())loadBanCases();if(page==="staff"&&isManager())loadStaff();
+  if(page==="overview")loadDashboard();
+  if(page==="customers")loadCustomers();
+  if(page==="bookings")loadBookings();
+  if(page==="bans"&&isManager())loadBanCases();
+  if(page==="staff"&&isManager())loadStaff();
 }
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.go)));
-document.querySelectorAll("[data-welcome-page]").forEach(b=>b.addEventListener("click",()=>{ $("welcomeMenu").classList.add("hidden"); $("page-heading")?.classList.remove("hidden"); document.querySelectorAll("#appView .page-heading, #appView .page").forEach(x=>x.classList.remove("hidden")); $("mainNav")?.classList.add("hidden"); goPage(b.dataset.welcomePage); }));
-$("backToMenuBtn").addEventListener("click",()=>{ document.querySelectorAll("#appView .page").forEach(x=>x.classList.add("hidden")); $("pageTitle").textContent="MENU"; $("page-heading")?.classList.add("hidden"); document.querySelectorAll("#appView .page-heading").forEach(x=>x.classList.add("hidden")); $("welcomeMenu").classList.remove("hidden"); });
+document.querySelectorAll("[data-welcome-page]").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.welcomePage)));
+$("backToMenuBtn").addEventListener("click",()=>{
+  document.querySelectorAll("#appView .page").forEach(x=>x.classList.add("hidden"));
+  document.querySelectorAll("#appView .page-heading, #appView .main-nav").forEach(x=>x.classList.add("hidden"));
+  $("welcomeMenu").classList.remove("hidden");
+});
 
 $("registerForm").addEventListener("submit",async e=>{
   e.preventDefault();const password=$("registerPassword").value;if(password!==$("registerConfirm").value){say("registerMessage","Passwords do not match.",true);return}
