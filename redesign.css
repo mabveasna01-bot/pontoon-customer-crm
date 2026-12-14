@@ -199,8 +199,11 @@ header.topbar > a.topbar-center-logo img{
 
 
 /* Keep Back to Menu in the page header, on the right below the Management Overview area */
-.page-heading-actions{
-  display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:10px;
+#appView .page-heading .page-heading-actions{
+  display:flex!important;flex-direction:column!important;
+  align-items:flex-end!important;align-self:stretch!important;
+  justify-content:flex-start!important;gap:10px!important;
+  width:100%!important;padding-right:4px!important;
 }
 #backToMenuBtn{
   position:static!important;z-index:2;
