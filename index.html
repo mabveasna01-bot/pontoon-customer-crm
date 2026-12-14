@@ -172,7 +172,18 @@
     <section id="page-bans" class="page hidden">
       <div class="panel"><div class="section-head"><div><h2>Customer incident & ban review</h2><p class="muted small">Management reviews reports and makes the final ban decision. Keep decisions factual, proportionate and documented.</p></div><button id="refreshBans" class="btn btn-outline">Refresh</button></div><div id="banCasesList" class="table-wrap"></div></div>
     </section>
-    <section id="page-staff" class="page hidden"><div class="panel"><div class="section-head"><div><h2>Staff accounts</h2><p class="muted small">Management-only account controls.</p></div><button id="refreshStaff" class="btn btn-outline">Refresh</button></div><div id="staffList" class="table-wrap"></div></div></section>
+    <section id="page-staff" class="page hidden"><div class="panel"><div class="section-head"><div><h2>Staff accounts</h2><p class="muted small">Management-only account controls.</p></div><button id="refreshStaff" class="btn btn-outline">Refresh</button></div><div id="staffRemoveVerify" class="panel hidden" style="margin:14px 0;padding:18px;border:1px solid #d5dfed">
+  <h3 style="margin:0 0 8px">Verify Management/Admin Gmail</h3>
+  <p class="muted small">A one-time verification code will be sent to <strong id="staffVerifyEmail"></strong>. Enter it here to confirm staff removal.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
+    <button id="sendStaffVerifyCode" class="btn btn-primary" type="button">Send Verification Code</button>
+    <input id="staffVerifyCode" class="hidden" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="max-width:190px">
+    <button id="confirmStaffRemove" class="btn btn-danger hidden" type="button">Verify & Remove</button>
+    <button id="cancelStaffRemove" class="btn btn-outline" type="button">Cancel</button>
+  </div>
+  <p id="staffVerifyMessage" class="small" role="status" style="margin-top:10px"></p>
+</div>
+<div id="staffList" class="table-wrap"></div></div></section>
   </section>
   <footer>Private internal system · Pontoon Club · Pontoon Pulse · Vibe Club</footer>
 </main>
