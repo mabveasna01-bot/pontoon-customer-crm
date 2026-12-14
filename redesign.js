@@ -1,0 +1,1 @@
+document.addEventListener("DOMContentLoaded",()=>{const nav=document.querySelector(".main-nav");if(nav){const a=nav.querySelector('[data-page="overview"]');if(a)a.textContent="Dashboard";const b=nav.querySelector('[data-page="customers"]');if(b)b.textContent="Customers";const c=nav.querySelector('[data-page="visits"]');if(c)c.textContent="Visit History";}});
