@@ -56,3 +56,104 @@
 .customer-photo-controls label{display:block;margin-bottom:10px}
 .customer-photo-controls input[type=file]{display:block;margin-top:8px;max-width:100%}
 @media(max-width:600px){.customer-photo-panel{align-items:flex-start;flex-direction:column}.customer-photo-preview{width:96px;height:96px}}
+
+
+/* Centered Pontoon Database login hero */
+.auth-art{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  padding:52px 48px;
+}
+.hero-brand{
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  margin:0 0 48px;
+}
+.hero-brand img{
+  width:min(340px,82%);
+  max-height:112px;
+  object-fit:contain;
+  background:transparent;
+  padding:0;
+}
+.hero-sub{
+  display:block;
+  width:100%;
+  text-align:center;
+  font-size:10px;
+  letter-spacing:.34em;
+  color:#e0e8f4;
+}
+.hero-message{width:100%;max-width:560px;margin:0 auto}
+.hero-message .eyebrow{display:block;text-align:center}
+.hero-message h1{
+  margin:18px 0 14px;
+  text-align:center;
+  font-size:clamp(34px,4vw,48px);
+  line-height:1.12;
+  letter-spacing:.015em;
+  color:#fff;
+}
+.hero-message>p{
+  max-width:490px;
+  margin:0 auto;
+  text-align:center;
+  color:#c7d3e2;
+  line-height:1.7;
+}
+.venue-logos{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:16px;
+  margin:28px auto 0;
+  width:100%;
+}
+.venue-logo{
+  width:142px;
+  height:76px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:10px 14px;
+  border:1px solid #ffffff45;
+  border-radius:12px;
+  background:#0713218c;
+  overflow:hidden;
+}
+.venue-pontoon img{width:100%;max-height:54px;object-fit:contain}
+.venue-wordmark{flex-direction:column;gap:2px;color:#fff}
+.venue-wordmark strong{font:800 21px Manrope,sans-serif;letter-spacing:.13em}
+.venue-wordmark small{font-size:8px;letter-spacing:.22em;color:#b9c9df}
+.auth-points{
+  width:100%;
+  justify-content:center;
+  align-items:center;
+  margin:38px auto 0;
+  gap:10px;
+}
+.auth-points span{white-space:nowrap}
+@media(max-width:850px){
+  .auth-art{padding:38px 28px}
+  .hero-brand{margin-bottom:34px}
+  .venue-logos{gap:10px}
+  .venue-logo{width:30%;max-width:142px;height:68px;padding:8px}
+}
+@media(max-width:600px){
+  .auth-art{padding:30px 20px}
+  .hero-brand{margin-bottom:30px}
+  .hero-brand img{width:min(290px,88%);max-height:90px}
+  .hero-message h1{font-size:34px}
+  .venue-logos{gap:8px;margin-top:22px}
+  .venue-logo{height:60px;width:31%;padding:6px}
+  .venue-wordmark strong{font-size:16px}
+  .venue-wordmark small{font-size:7px}
+  .auth-points{margin-top:28px;gap:7px}
+  .auth-points span{font-size:10px;padding:8px 9px}
+}
