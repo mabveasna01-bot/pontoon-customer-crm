@@ -1,7 +1,7 @@
 // PONTOON CUSTOMER CRM — Supabase client-side app.
 // Only the Supabase publishable/anon key belongs in browser code. Never use service_role here.
-const SUPABASE_URL = "https://kgdeppfywumdcugieotz.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_MRibeOGUvRRqXFVI2wWlaw_8xBm-kPM";
+const SUPABASE_URL = "https://fiwsdmjnqsrfuxdaifnb.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_nhugfJnotvP1aY9kvGBKIw_MH-kRW-M";
 const $ = id => document.getElementById(id);
 const db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let currentUser=null, profile=null, selectedCustomer=null;
