@@ -1,7 +1,7 @@
 // PONTOON CUSTOMER CRM — Supabase client-side app.
 // Only the Supabase publishable/anon key belongs in browser code. Never use service_role here.
-const SUPABASE_URL = "https://fiwsdmjnqsrfuxdaifnb.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_nhugfJnotvP1aY9kvGBKIw_MH-kRW-M";
+const SUPABASE_URL = "https://kgdeppfywumdcugieotz.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_MRibeOGUvRRqXFVI2wWlaw_8xBm-kPM";
 const $ = id => document.getElementById(id);
 const db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let currentUser=null, profile=null, selectedCustomer=null;
@@ -32,11 +32,11 @@ function showApp(){
   $("welcomeMenu").classList.remove("hidden");
   document.querySelectorAll("#appView .page, #appView .page-heading, #appView .main-nav").forEach(x=>x.classList.add("hidden"));
   document.querySelectorAll(".welcome-menu-item.manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
-  document.querySelectorAll(".welcome-menu-item[data-welcome-page]").forEach(x=>x.classList.toggle("hidden",profile.role==="staff"&&x.dataset.welcomePage!=="customers"));
+  document.querySelectorAll(".welcome-menu-item[data-welcome-page]").forEach(x=>x.classList.toggle("hidden",profile.role==="staff"&&!["customers","visits","bookings"].includes(x.dataset.welcomePage)));
   document.querySelectorAll(".admin-management-only").forEach(x=>x.classList.toggle("hidden",!["management","admin"].includes(profile.role)));
 }
 function goPage(page){
-  const allowed=profile?.role==="staff"?["customers"]:["overview","customers","visits","bookings"];
+  const allowed=profile?.role==="staff"?["customers","visits","bookings"]:["overview","customers","visits","bookings"];
   if(isManager())allowed.push("bans");
   if(["management","admin"].includes(profile?.role))allowed.push("staff","pontoon-pr");
   if(!allowed.includes(page))return;
@@ -347,7 +347,9 @@ async function searchReturning(){
 
 async function loadBookings(){
   const box=$("bookingList");box.innerHTML="<p class='muted'>Loading…</p>";
-  const {data,error}=await db.from("vip_bookings").select("*").order("created_at",{ascending:false}).limit(300);
+  let query=db.from("vip_bookings").select("*").order("created_at",{ascending:false}).limit(300);
+  if(profile?.role==="staff")query=query.eq("created_by",currentUser.id);
+  const {data,error}=await query;
   if(error){box.textContent=error.message;return}
   if(!data?.length){box.innerHTML="<div class='empty'>No booking records found.</div>";return}
   box.innerHTML=`<table><thead><tr><th>Booking ID</th><th>Customer</th><th>Date</th><th>Club</th><th>Type</th><th>Table / Sofa No.</th><th>Guests</th><th>Status</th></tr></thead><tbody>${data.map(x=>`<tr><td>${esc(x.booking_id||"—")}</td><td><b>${esc(x.customer_name)}</b><div class="muted">${esc(x.phone)}</div></td><td>${esc(x.event_date)}</td><td>${esc(x.venue||"Pontoon Club")}</td><td>${esc(x.booking_type)}</td><td><b>${esc(x.table_number||"Not assigned")}</b></td><td>${Number(x.guest_count||0)}</td><td>${esc(x.status)}</td></tr>`).join("")}</tbody></table>`;
@@ -411,21 +413,8 @@ async function loadStaff(){
   const box=$("staffList");box.innerHTML="<p class='muted'>Loading…</p>";
   const {data,error}=await db.rpc("admin_list_staff");
   if(error){box.textContent=error.message;return}
-  const canRemove=["management","admin"].includes(profile?.role);
-  box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>${canRemove&&x.role==="staff"&&x.active?` <button class="table-action staff-remove-btn" data-remove-staff="${x.id}" style="color:#b42318;font-weight:700">Remove</button>`:""}`}</td></tr>`).join("")}</tbody></table>`;
+  box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>`}</td></tr>`).join("")}</tbody></table>`;
   box.querySelectorAll("[data-staff]").forEach(b=>b.addEventListener("click",async()=>{const active=b.dataset.active!=="true";if(!confirm(`${active?"Reactivate":"Deactivate"} this account?`))return;const {error}=await db.rpc("admin_set_staff_active",{p_user_id:b.dataset.staff,p_active:active});if(error)alert(error.message);else loadStaff()}));
-  box.querySelectorAll("[data-remove-staff]").forEach(b=>b.addEventListener("click",async()=>{
-    if(!["management","admin"].includes(profile?.role))return;
-    const row=b.closest("tr");
-    const staffName=row?.cells?.[0]?.textContent||"this staff member";
-    if(!confirm(`Are you sure you want to remove ${staffName}'s staff account? Their login access will be disabled, but historical records will be kept.`))return;
-    b.disabled=true;
-    const {error}=await db.rpc("admin_remove_staff",{p_user_id:b.dataset.removeStaff});
-    b.disabled=false;
-    if(error){alert("Could not remove staff account: "+error.message);return}
-    alert("Staff account removed. Login access has been disabled; historical records are preserved.");
-    await loadStaff();
-  }));
 }
 $("refreshStaff").addEventListener("click",loadStaff);
 async function restore(){if(!db)return;const {data}=await db.auth.getSession();if(data.session){currentUser=data.session.user;try{await loadProfile();showApp()}catch(err){await db.auth.signOut();say("loginMessage",err.message,true)}}}
