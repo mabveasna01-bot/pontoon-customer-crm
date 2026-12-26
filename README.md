@@ -58,6 +58,17 @@ Do not let staff choose their own role. New accounts are always assigned `staff`
 - Open `app.js` and confirm the Supabase URL and publishable/anon key.
 - Publish through your existing hosting method (e.g. the existing Lovable/static hosting workflow).
 
+## Existing project update note
+
+The app connects to the active **Pontoon Database** Supabase project:
+`https://kgdeppfywumdcugieotz.supabase.co`.
+
+If the staff and incident SQL scripts were already applied before this update, take a database backup and then re-run:
+- `supabase/02_auth_and_staff_admin.sql` — refreshes staff-management permissions, including the Management role.
+- `supabase/04_customer_incidents_and_bans.sql` — refreshes incident and ban-review permissions for Management.
+
+These scripts use additive or replace-in-place operations. Do not run `01_profile_bootstrap_new_project.sql` on an existing production database; it is a fresh-project bootstrap script. The app code can be published independently, but Management-only functions will require the updated SQL policies/functions to be applied in Supabase.
+
 ## Access rules
 
 - Staff can register their own account and immediately access the app when email confirmation is disabled.
@@ -135,7 +146,7 @@ Run `supabase/05_customer_profile_photos.sql` in Supabase SQL Editor after the c
 
 ## Before publishing to GitHub
 The Supabase URL is set to the original VIP Booking project:
-`https://fiwsdmjnqsrfuxdaifnb.supabase.co`
+`https://kgdeppfywumdcugieotz.supabase.co`
 
 Open `app.js` and replace `PASTE_YOUR_ORIGINAL_PROJECT_PUBLISHABLE_KEY_HERE` with the **Publishable key** from that same Supabase project (Settings -> API Keys). Do not use or paste the Secret key. Then commit and publish the complete folder contents, including `assets/`.
 

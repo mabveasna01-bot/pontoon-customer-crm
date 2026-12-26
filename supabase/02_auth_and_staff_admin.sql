@@ -58,7 +58,7 @@ security definer
 set search_path = public, auth, pg_temp
 as $$
 begin
-  if public.current_staff_role() not in ('supervisor', 'admin') then
+  if public.current_staff_role() not in ('supervisor', 'management', 'admin') then
     raise exception 'Not authorized';
   end if;
 
@@ -78,7 +78,7 @@ security definer
 set search_path = public, auth, pg_temp
 as $$
 begin
-  if public.current_staff_role() not in ('supervisor', 'admin') then
+  if public.current_staff_role() not in ('supervisor', 'management', 'admin') then
     raise exception 'Not authorized';
   end if;
   if p_user_id = auth.uid() then
@@ -99,6 +99,21 @@ revoke all on function public.admin_list_staff() from public;
 revoke all on function public.admin_set_staff_active(uuid, boolean) from public;
 grant execute on function public.admin_list_staff() to authenticated;
 grant execute on function public.admin_set_staff_active(uuid, boolean) to authenticated;
+
+-- Keep profile visibility and updates consistent with the app's Management role.
+drop policy if exists profiles_read_self_or_management on public.profiles;
+create policy profiles_read_self_or_management
+on public.profiles for select to authenticated
+using (
+  id = auth.uid()
+  or public.current_staff_role() in ('supervisor','management','admin')
+);
+
+drop policy if exists profiles_update_management on public.profiles;
+create policy profiles_update_management
+on public.profiles for update to authenticated
+using (public.current_staff_role() in ('supervisor','management','admin'))
+with check (public.current_staff_role() in ('supervisor','management','admin'));
 
 commit;
 
