@@ -135,7 +135,7 @@ Run `supabase/05_customer_profile_photos.sql` in Supabase SQL Editor after the c
 
 ## Before publishing to GitHub
 The Supabase URL is set to the original VIP Booking project:
-`https://fiwsdmjnqsrfuxdaifnb.supabase.co`
+`https://kgdeppfywumdcugieotz.supabase.co`
 
 Open `app.js` and replace `PASTE_YOUR_ORIGINAL_PROJECT_PUBLISHABLE_KEY_HERE` with the **Publishable key** from that same Supabase project (Settings -> API Keys). Do not use or paste the Secret key. Then commit and publish the complete folder contents, including `assets/`.
 
