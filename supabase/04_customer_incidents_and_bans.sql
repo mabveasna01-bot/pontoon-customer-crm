@@ -47,14 +47,14 @@ create policy "staff view own incident reports"
 on public.customer_ban_cases for select to authenticated
 using (
   reported_by = auth.uid()
-  or public.current_staff_role() in ('supervisor','admin')
+  or public.current_staff_role() in ('supervisor','management','admin')
 );
 
 drop policy if exists "management review incident reports" on public.customer_ban_cases;
 create policy "management review incident reports"
 on public.customer_ban_cases for update to authenticated
-using (public.current_staff_role() in ('supervisor','admin'))
-with check (public.current_staff_role() in ('supervisor','admin'));
+using (public.current_staff_role() in ('supervisor','management','admin'))
+with check (public.current_staff_role() in ('supervisor','management','admin'));
 
 -- Database-level protection: no staff member can record a visit while an active ban exists.
 create or replace function public.prevent_visit_for_banned_customer()
