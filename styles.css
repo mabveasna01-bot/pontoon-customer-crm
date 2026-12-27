@@ -165,3 +165,8 @@
 @media(max-width:600px){.venue-logo{padding:5px}}
 
 /* Final logo asset deployment refresh */
+
+/* Staff percentage performance */
+#page-percentage .calculated-note{display:flex;flex-direction:column;gap:7px;justify-content:center;min-height:72px}
+#page-percentage .calculated-note strong{font:800 20px Manrope;color:#182338}
+@media(max-width:600px){#page-percentage .calculated-note{min-height:64px}}
