@@ -446,12 +446,15 @@ async function loadPercentagePerformance(){
   const {data:approvals,error:approvalError}=await db.from("staff_vibe_monthly_approvals").select("*");
   if(approvalError){box.textContent="Could not load VIBE commission confirmations: "+approvalError.message;return}
   const approved=new Set((approvals||[]).map(a=>a.staff_id+"|"+a.month));
-  const earnedById=new Map();
+  const earnedById=new Map(), billSplitById=new Map();
   const chronological=vibeRows.slice().sort((a,b)=>String(a.performance_date).localeCompare(String(b.performance_date))||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
   const running=new Map();
   chronological.forEach(r=>{
     const key=r.created_by+"|"+String(r.performance_date).slice(0,7),before=running.get(key)||0,amount=Number(r.amount_after_discount||0);
+    const fillTarget=Math.min(amount,Math.max(0,5000-before));
+    const commissionable=Math.max(0,amount-fillTarget);
     const excess=Math.max(0,before+amount-5000)-Math.max(0,before-5000);
+    billSplitById.set(r.id,{fillTarget,commissionable,before,after:before+amount});
     earnedById.set(r.id,approved.has(key)?Number((excess*Number(r.commission_rate||0)/100).toFixed(2)):0);
     running.set(key,before+amount);
   });
@@ -462,14 +465,14 @@ async function loadPercentagePerformance(){
     const totalCommission=rows.reduce((sum,r)=>sum+earnedCommission(r),0);
     const targetRows=club==="VIBE CLUB"?[...monthTotals.entries()].filter(([key])=>rows.some(r=>key===r.created_by+"|"+String(r.performance_date).slice(0,7))).map(([key,amount])=>{
       const [staff,month]=key.split("|"),isApproved=approved.has(key),excess=Math.max(0,amount-5000);
-      return `<div class="metric-row"><span>${isManager()?"Staff "+esc(staff.slice(0,8))+" · ":""}${esc(month)}</span><span><b>${money(amount)}</b> total · <b>${money(excess)}</b> above target · ${isApproved?"Confirmed":"Awaiting confirmation"} ${isManager()?isApproved?`<button class="table-action" data-vibe-unconfirm="${staff}|${month}">Revoke</button>`:`<button class="table-action" data-vibe-confirm="${staff}|${month}">Confirm month</button>`:""}</span></div>`;
+      return `<div class="metric-row"><span>${isManager()?"Staff "+esc(staff.slice(0,8))+" · ":""}${esc(month)}</span><span><b style="color:${amount>=5000?"#15803d":"#b45309"}">${money(amount)}</b> total · <b style="color:${amount>=5000?"#15803d":"#b45309"}">${money(excess)}</b> above target · <span style="color:${amount>=5000?"#15803d":"#b45309"};font-weight:700">${amount>=5000?"TARGET REACHED":"TARGET NOT REACHED"}</span> · ${isApproved?"Confirmed":"Awaiting confirmation"} ${isManager()?isApproved?`<button class="table-action" data-vibe-unconfirm="${staff}|${month}">Revoke</button>`:`<button class="table-action" data-vibe-confirm="${staff}|${month}">Confirm month</button>`:""}</span></div>`;
     }).join(""):"";
     return `<section class="panel performance-club-section"><div class="section-head"><div><h2>${club}</h2><p class="muted small">Total amount after discount: <b>${money(totalSales)}</b> · Total commission: <b>${money(totalCommission)}</b></p></div></div>
       ${club==="VIBE CLUB"?`<div class="metric-rows">${targetRows}</div><p class="muted small">VIBE commission is calculated only on sales above $5,000 per staff member per calendar month, and is released only after management confirms the month.</p>`:""}
-      <div class="table-wrap"><table><thead><tr><th>Date</th><th>${isManager()?"Staff / Owner":"Club"}</th><th>Bill No.</th><th>Customer</th><th>Contact</th><th>Total</th><th>Discount</th><th>After Discount</th><th>Rate</th><th>Commission</th><th>Action</th></tr></thead><tbody>${rows.map(r=>{
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>${isManager()?"Staff / Owner":"Club"}</th><th>Bill No.</th><th>Customer</th><th>Contact</th><th>Total</th><th>Discount</th><th>After Discount</th>${club==="VIBE CLUB"?"<th>Amount to Fill Target</th><th>Amount for Commission</th>":""}<th>Rate</th><th>Commission</th><th>Action</th></tr></thead><tbody>${rows.map(r=>{
         const earned=earnedCommission(r),month=String(r.performance_date).slice(0,7),key=r.created_by+"|"+month;
-        const pending=club==="VIBE CLUB"&&!approved.has(key);
-        return `<tr><td>${esc(r.performance_date)}</td><td>${isManager()?esc(r.created_by.slice(0,8)):club}</td><td>${esc(r.bill_number)}</td><td>${esc(r.customer_name)}</td><td>${esc(r.customer_contact)}</td><td>${money(r.total_amount)}</td><td>${esc(r.discount_type)}</td><td><b>${money(r.amount_after_discount)}</b></td><td>${Number(r.commission_rate)}%</td><td><b>${money(earned)}</b>${pending?"<small class='muted'>Awaiting confirmation</small>":""}</td><td>${(r.created_by===currentUser.id||isManager())?`<button class="table-action danger" data-delete-percentage="${r.id}">Delete</button>`:"—"}</td></tr>`;
+        const pending=club==="VIBE CLUB"&&!approved.has(key),split=billSplitById.get(r.id)||{fillTarget:0,commissionable:0};
+        return `<tr class="${club==="VIBE CLUB"&&split.commissionable>0?"vibe-target-crossing":""}"><td>${esc(r.performance_date)}</td><td>${isManager()?esc(r.created_by.slice(0,8)):club}</td><td>${esc(r.bill_number)}</td><td>${esc(r.customer_name)}</td><td>${esc(r.customer_contact)}</td><td>${money(r.total_amount)}</td><td>${esc(r.discount_type)}</td><td><b>${money(r.amount_after_discount)}</b></td>${club==="VIBE CLUB"?`<td><b>${money(split.fillTarget)}</b></td><td><b style="color:${split.commissionable>0?"#15803d":"inherit"}">${money(split.commissionable)}</b></td>`:""}<td>${Number(r.commission_rate)}%</td><td><b>${money(earned)}</b>${pending?"<small class='muted'>Awaiting confirmation</small>":""}</td><td>${(r.created_by===currentUser.id||isManager())?`<button class="table-action danger" data-delete-percentage="${r.id}">Delete</button>`:"—"}</td></tr>`;
       }).join("")}</tbody></table></div></section>`;
   };
   box.innerHTML=renderClub("PONTOON CLUB")+renderClub("VIBE CLUB")||"<div class='empty'>No performance records yet.</div>";
