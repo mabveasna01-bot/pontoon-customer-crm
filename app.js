@@ -32,11 +32,11 @@ function showApp(){
   $("welcomeMenu").classList.remove("hidden");
   document.querySelectorAll("#appView .page, #appView .page-heading, #appView .main-nav").forEach(x=>x.classList.add("hidden"));
   document.querySelectorAll(".welcome-menu-item.manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
-  document.querySelectorAll(".welcome-menu-item[data-welcome-page]").forEach(x=>x.classList.toggle("hidden",profile.role==="staff"&&!["customers","visits","bookings"].includes(x.dataset.welcomePage)));
+  document.querySelectorAll(".welcome-menu-item[data-welcome-page]").forEach(x=>x.classList.toggle("hidden",profile.role==="staff"&&!["customers","visits","bookings","percentage"].includes(x.dataset.welcomePage)));
   document.querySelectorAll(".admin-management-only").forEach(x=>x.classList.toggle("hidden",!["management","admin"].includes(profile.role)));
 }
 function goPage(page){
-  const allowed=profile?.role==="staff"?["customers","visits","bookings"]:["overview","customers","visits","bookings"];
+  const allowed=profile?.role==="staff"?["customers","visits","bookings","percentage"]:["overview","customers","visits","bookings","percentage"];
   if(isManager())allowed.push("bans");
   if(["management","admin"].includes(profile?.role))allowed.push("staff","pontoon-pr");
   if(!allowed.includes(page))return;
@@ -49,12 +49,13 @@ function goPage(page){
   document.querySelectorAll("#appView .main-nav").forEach(x=>x.classList.add("hidden"));
   document.querySelectorAll(".nav-btn").forEach(x=>x.classList.toggle("active",x.dataset.page===page));
   $("pageTitle").textContent="Management Overview";
-  const functionTitle=({overview:"Dashboard",customers:"Customer Database",visits:"Visit History",bookings:"VIP Booking",bans:"Ban & Incident Review",staff:"Staff Account","pontoon-pr":"Pontoon PR"})[page]||"";
+  const functionTitle=({overview:"Dashboard",customers:"Customer Database",visits:"Visit History",bookings:"VIP Booking",bans:"Ban & Incident Review",staff:"Staff Account","pontoon-pr":"Pontoon PR",percentage:"Percentage Performance"})[page]||"";
   const subtitle=$("selectedFunctionTitle");
   subtitle.textContent=functionTitle;
   subtitle.classList.toggle("hidden",!functionTitle||page==="overview");
   if(page==="overview")loadDashboard();
   if(page==="customers")loadCustomers();
+  if(page==="percentage")loadPercentagePerformance();
   if(page==="bookings")loadBookings();
   if(page==="bans"&&isManager())loadBanCases();
   if(page==="staff"&&["management","admin"].includes(profile?.role))loadStaff();
@@ -417,5 +418,39 @@ async function loadStaff(){
   box.querySelectorAll("[data-staff]").forEach(b=>b.addEventListener("click",async()=>{const active=b.dataset.active!=="true";if(!confirm(`${active?"Reactivate":"Deactivate"} this account?`))return;const {error}=await db.rpc("admin_set_staff_active",{p_user_id:b.dataset.staff,p_active:active});if(error)alert(error.message);else loadStaff()}));
 }
 $("refreshStaff").addEventListener("click",loadStaff);
+
+function percentageCalculation(){
+  const club=$("percentageClub").value,discount=$("percentageDiscount").value,total=Math.max(0,Number($("percentageTotal").value)||0);
+  const after=Number((total*(discount==="10%"?0.9:discount==="20%"?0.8:1)).toFixed(2));
+  const rate=club==="PONTOON CLUB"?5:(discount==="None"?7:3);
+  const commission=Number((after*rate/100).toFixed(2));
+  $("percentageAfter").textContent=money(after);$("percentageRate").textContent=rate+"%";$("percentageCommission").textContent=money(commission);
+  return {after,rate,commission};
+}
+["percentageClub","percentageDiscount","percentageTotal"].forEach(id=>$(id).addEventListener("input",percentageCalculation));
+["percentageClub","percentageDiscount"].forEach(id=>$(id).addEventListener("change",percentageCalculation));
+async function loadPercentagePerformance(){
+  $("percentageScope").textContent=isManager()?"Management view: all staff performance records.":"Staff view: only your own performance records.";
+  const box=$("percentageRecords");box.innerHTML="<p class='muted'>Loading records…</p>";
+  let q=db.from("staff_percentage_performance").select("*").order("performance_date",{ascending:false}).order("created_at",{ascending:false}).limit(1000);
+  if(profile?.role==="staff")q=q.eq("created_by",currentUser.id);
+  const {data,error}=await q;
+  if(error){box.textContent="Could not load records: "+error.message;return}
+  if(!data?.length){box.innerHTML="<div class='empty'>No performance records yet.</div>";return}
+  box.innerHTML=`<table><thead><tr><th>Date</th><th>Club</th><th>Bill No.</th><th>Customer</th><th>Contact</th><th>Total</th><th>Discount</th><th>After Discount</th><th>Rate</th><th>Commission</th></tr></thead><tbody>${data.map(r=>`<tr><td>${esc(r.performance_date)}</td><td>${esc(r.club)}</td><td>${esc(r.bill_number)}</td><td>${esc(r.customer_name)}</td><td>${esc(r.customer_contact)}</td><td>${money(r.total_amount)}</td><td>${esc(r.discount_type)}</td><td><b>${money(r.amount_after_discount)}</b></td><td>${Number(r.commission_rate)}%</td><td><b>${money(r.commission_amount)}</b></td></tr>`).join("")}</tbody></table>`;
+}
+$("refreshPercentage").addEventListener("click",loadPercentagePerformance);
+$("percentageForm").addEventListener("submit",async e=>{
+  e.preventDefault();say("percentageMessage","Saving record…");
+  const calc=percentageCalculation();
+  const payload={club:$("percentageClub").value,performance_date:$("percentageDate").value,bill_number:$("percentageBill").value.trim(),customer_name:$("percentageCustomer").value.trim(),customer_contact:$("percentageContact").value.trim(),total_amount:Number($("percentageTotal").value),discount_type:$("percentageDiscount").value,amount_after_discount:calc.after,commission_rate:calc.rate,commission_amount:calc.commission,created_by:currentUser.id};
+  if(!payload.bill_number||!payload.customer_name||!payload.customer_contact||!payload.performance_date||!Number.isFinite(payload.total_amount)||payload.total_amount<0){say("percentageMessage","Please complete all required fields with a valid amount.",true);return}
+  const {error}=await db.from("staff_percentage_performance").insert(payload);
+  if(error){say("percentageMessage",error.message,true);return}
+  say("percentageMessage","Performance record saved successfully.");
+  $("percentageForm").reset();$("percentageDate").value=today();percentageCalculation();await loadPercentagePerformance();
+});
+$("percentageDate").value=today();percentageCalculation();
+
 async function restore(){if(!db)return;const {data}=await db.auth.getSession();if(data.session){currentUser=data.session.user;try{await loadProfile();showApp()}catch(err){await db.auth.signOut();say("loginMessage",err.message,true)}}}
 restore();
