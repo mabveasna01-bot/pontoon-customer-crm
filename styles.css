@@ -170,3 +170,20 @@
 #page-percentage .calculated-note{display:flex;flex-direction:column;gap:7px;justify-content:center;min-height:72px}
 #page-percentage .calculated-note strong{font:800 20px Manrope;color:#182338}
 @media(max-width:600px){#page-percentage .calculated-note{min-height:64px}}
+
+
+/* Larger, easier-to-read performance summaries for both clubs */
+.performance-club-section .section-head h2{font-size:24px;line-height:1.3}
+.performance-club-section .section-head p{font-size:15px;line-height:1.6}
+.performance-club-section .metric-row{font-size:16px;line-height:1.6;padding:15px 0;gap:16px}
+.performance-club-section .metric-row b{font-size:17px}
+.performance-club-section>p.muted{font-size:14px;line-height:1.6}
+.performance-club-section .table-wrap th{font-size:13px}
+.performance-club-section .table-wrap td{font-size:13px}
+.performance-club-section .table-wrap td b{font-size:14px}
+@media(max-width:600px){
+  .performance-club-section .section-head h2{font-size:22px}
+  .performance-club-section .section-head p{font-size:14px}
+  .performance-club-section .metric-row{font-size:14px;flex-direction:column;align-items:flex-start}
+  .performance-club-section .metric-row b{font-size:16px}
+}
