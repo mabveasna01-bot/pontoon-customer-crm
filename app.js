@@ -495,7 +495,8 @@ async function makePercentagePrint(staffOnly,savePdf=false){
  const month=$("percentageReportMonth").value,club=$("percentageReportClub").value,staffId=isManager()?$("percentageReportStaff").value:currentUser.id;
  if(!month){say("percentageReportMessage","Select a month first.",true);return}
  if(staffOnly&&isManager()&&!staffId){say("percentageReportMessage","Select a staff member for an individual statement.",true);return}
- const year=Number(month.slice(0,4)),monthNumber=Number(month.slice(5,7));\n const nextMonth=monthNumber===12?(year+1)+"-01-01":year+"-"+String(monthNumber+1).padStart(2,"0")+"-01";
+ const year=Number(month.slice(0,4)),monthNumber=Number(month.slice(5,7));
+ const nextMonth=monthNumber===12?(year+1)+"-01-01":year+"-"+String(monthNumber+1).padStart(2,"0")+"-01";
  const {data,error}=await db.from("staff_percentage_performance").select("*").gte("performance_date",month+"-01").lt("performance_date",nextMonth).order("performance_date").order("created_at");
  if(error){say("percentageReportMessage",error.message,true);return}
  const all=data||[],vibe=all.filter(r=>r.club==="VIBE CLUB"),running=new Map(),earned=new Map(),split=new Map();
