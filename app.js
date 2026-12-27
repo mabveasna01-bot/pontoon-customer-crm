@@ -517,6 +517,8 @@ async function makePercentagePrint(staffOnly,savePdf=false){
 $("percentageReportMonth").value=reportMonthDefault();
 $("printAllPercentageReport").addEventListener("click",()=>makePercentagePrint(false));
 $("printStaffPercentageReport").addEventListener("click",()=>makePercentagePrint(true));
+$("downloadAllPercentagePdf").addEventListener("click",()=>makePercentagePrint(false,true));
+$("downloadStaffPercentagePdf").addEventListener("click",()=>makePercentagePrint(true,true));
 if(isManager()){$("percentageReportStaffWrap").classList.remove("hidden");db.from("profiles").select("id,full_name,staff_id").eq("active",true).order("full_name").then(({data,error})=>{if(!error)$("percentageReportStaff").innerHTML='<option value="">All staff</option>'+(data||[]).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.full_name)+' · '+esc(s.staff_id||"")+'</option>').join("")})}
 
 $("percentageForm").addEventListener("submit",async e=>{
