@@ -492,7 +492,7 @@ $("refreshPercentage").addEventListener("click",loadPercentagePerformance);
 function reportMoney(n){return "$"+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function reportMonthDefault(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
 async function makePercentagePrint(staffOnly,savePdf=false){
- const month=$("percentageReportMonth").value,club=$("percentageReportClub").value,staffId=isManager()?$("percentageReportStaff").value:currentUser.id;
+ const month=$("percentageReportMonth").value,club=$("percentageReportClub").value,staffId=isManager()?$("percentageReportStaff").value:currentUser.id,reportType=$("percentageReportType").value;
  if(!month){say("percentageReportMessage","Select a month first.",true);return}
  if(staffOnly&&isManager()&&!staffId){say("percentageReportMessage","Select a staff member for an individual statement.",true);return}
  const year=Number(month.slice(0,4)),monthNumber=Number(month.slice(5,7));
@@ -500,19 +500,34 @@ async function makePercentagePrint(staffOnly,savePdf=false){
  const {data,error}=await db.from("staff_percentage_performance").select("*").gte("performance_date",month+"-01").lt("performance_date",nextMonth).order("performance_date").order("created_at");
  if(error){say("percentageReportMessage",error.message,true);return}
  const all=data||[],vibe=all.filter(r=>r.club==="VIBE CLUB"),running=new Map(),earned=new Map(),split=new Map();
- vibe.forEach(r=>{const key=r.created_by+"|"+String(r.performance_date).slice(0,7),before=running.get(key)||0,amount=Number(r.amount_after_discount||0),fill=Math.min(amount,Math.max(0,5000-before)),excess=Math.max(0,before+amount-5000)-Math.max(0,before-5000);split.set(r.id,{fill:fill,commissionable:Math.max(0,amount-fill)});earned.set(r.id,Number((excess*Number(r.commission_rate||0)/100).toFixed(2)));running.set(key,before+amount)});
- let rows=all.filter(r=>(!club||r.club===club)&&(!staffOnly||r.created_by===staffId));
+ vibe.forEach(r=>{const key=r.created_by+"|"+String(r.performance_date).slice(0,7),before=running.get(key)||0,amount=Number(r.amount_after_discount||0),fill=Math.min(amount,Math.max(0,5000-before)),excess=Math.max(0,before+amount-5000)-Math.max(0,before-5000);split.set(r.id,{fill,commissionable:Math.max(0,amount-fill)});earned.set(r.id,Number((excess*Number(r.commission_rate||0)/100).toFixed(2)));running.set(key,before+amount)});
+ const rows=all.filter(r=>(!club||r.club===club)&&(!staffOnly||r.created_by===staffId));
  if(!rows.length){say("percentageReportMessage","No records found for this month and selection.",true);return}
  const ids=[...new Set(rows.map(r=>r.created_by))],staffRes=await db.from("profiles").select("id,full_name,staff_id").in("id",ids),staffMap=new Map((staffRes.data||[]).map(s=>[s.id,s]));
- const groups=staffOnly?[[staffId,rows]]:[["all",rows]];
- const sections=groups.map(g=>{const id=g[0],items=g[1],person=staffMap.get(id),sales=items.reduce((n,r)=>n+Number(r.amount_after_discount||0),0),comm=items.reduce((n,r)=>n+(r.club==="VIBE CLUB"?(earned.get(r.id)||0):Number(r.commission_amount||0)),0);
- const body=items.map(r=>{const s=split.get(r.id)||{commissionable:0},c=r.club==="VIBE CLUB"?(earned.get(r.id)||0):Number(r.commission_amount||0);return "<tr><td>"+esc(r.performance_date)+"</td><td>"+esc(r.club)+"</td><td>"+esc(r.bill_number)+"</td><td>"+esc(r.customer_name)+"</td><td>"+esc(r.customer_contact)+"</td><td>"+reportMoney(r.total_amount)+"</td><td>"+esc(r.discount_type)+"</td><td>"+reportMoney(r.amount_after_discount)+"</td><td>"+(r.club==="VIBE CLUB"?reportMoney(s.commissionable):"—")+"</td><td>"+Number(r.commission_rate)+"%</td><td>"+reportMoney(c)+"</td></tr>"}).join("");
- return "<section><h2>"+(staffOnly?esc(person?.full_name||"Staff")+" · "+esc(person?.staff_id||""):"All Staff")+"</h2><p>Total sales: <b>"+reportMoney(sales)+"</b> · Total commission: <b>"+reportMoney(comm)+"</b></p><table><thead><tr><th>Date</th><th>Club</th><th>Bill</th><th>Customer</th><th>Contact</th><th>Total</th><th>Discount</th><th>After discount</th><th>VIBE commissionable</th><th>Rate</th><th>Commission</th></tr></thead><tbody>"+body+"</tbody></table></section>";
- }).join("");
- const title=staffOnly?"Individual Staff Statement":"Monthly Percentage Performance Report",dateLabel=new Date(month+"-01T00:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"});
- const w=window.open("","_blank");if(!w){say("percentageReportMessage","Allow pop-ups to print this report.",true);return}
- w.document.write("<html><head><title>"+title+"</title><style>body{font:12px Arial;margin:24px;color:#182338}table{width:100%;border-collapse:collapse;margin:12px 0 28px}th,td{border:1px solid #ccd3dd;padding:6px;text-align:left;font-size:10px}th{background:#eef2f7}h1{font-size:22px}.sign{display:grid;grid-template-columns:1fr 1fr;gap:38px;margin-top:40px}.sign div{border-top:1px solid #333;padding-top:7px}@media print{body{margin:12mm}}</style></head><body><h1>PONTOON CRM</h1><p>"+title+" · "+dateLabel+" · "+(club||"All clubs")+"</p>"+sections+"<div class='sign'><div>Prepared by</div><div>Checked by</div><div>Verified by</div><div>Approved by</div></div><script>window.onload=function(){window.print()}</script></body></html>");
- w.document.close();say("percentageReportMessage",savePdf?"PDF is ready. In the print window, choose Destination: Save as PDF, then click Save.":"Report prepared. Select a printer to print.");
+ const staffGroups=[...new Set(rows.map(r=>r.created_by))].map(id=>({id,person:staffMap.get(id),items:rows.filter(r=>r.created_by===id)})).sort((a,b)=>(a.person?.full_name||"").localeCompare(b.person?.full_name||""));
+ const commission=r=>r.club==="VIBE CLUB"?(earned.get(r.id)||0):Number(r.commission_amount||0);
+ const sales=items=>items.reduce((n,r)=>n+Number(r.amount_after_discount||0),0);
+ const comm=items=>items.reduce((n,r)=>n+commission(r),0);
+ const totalRow=items=>"<p class='totals'>Total sales: <b>"+reportMoney(sales(items))+"</b> &nbsp; | &nbsp; Total commission: <b>"+reportMoney(comm(items))+"</b></p>";
+ let sections="";
+ if(reportType==="summary"){
+   const summaryRows=staffGroups.map(g=>{
+     const pontoon=g.items.filter(r=>r.club==="PONTOON CLUB"),vibeItems=g.items.filter(r=>r.club==="VIBE CLUB");
+     const vibeFill=vibeItems.reduce((n,r)=>n+(split.get(r.id)?.fill||0),0),vibeEligible=vibeItems.reduce((n,r)=>n+(split.get(r.id)?.commissionable||0),0);
+     return "<tr><td><b>"+esc(g.person?.full_name||"Staff")+"</b><div>"+esc(g.person?.staff_id||"")+"</div></td><td>"+reportMoney(sales(pontoon))+"</td><td>"+reportMoney(sales(vibeItems))+"</td><td>"+reportMoney(vibeFill)+"</td><td>"+reportMoney(vibeEligible)+"</td><td><b>"+reportMoney(sales(g.items))+"</b></td><td><b>"+reportMoney(comm(g.items))+"</b></td></tr>";
+   }).join("");
+   const allPontoon=rows.filter(r=>r.club==="PONTOON CLUB"),allVibe=rows.filter(r=>r.club==="VIBE CLUB"),allFill=allVibe.reduce((n,r)=>n+(split.get(r.id)?.fill||0),0),allEligible=allVibe.reduce((n,r)=>n+(split.get(r.id)?.commissionable||0),0);
+   sections="<section><h2>Staff Summary</h2><table><thead><tr><th>Staff</th><th>Pontoon Sales</th><th>VIBE Sales</th><th>VIBE Target Fill</th><th>VIBE Commissionable</th><th>Total Sales</th><th>Total Commission</th></tr></thead><tbody>"+summaryRows+"<tr class='grand'><td><b>ALL STAFF TOTAL</b></td><td>"+reportMoney(sales(allPontoon))+"</td><td>"+reportMoney(sales(allVibe))+"</td><td>"+reportMoney(allFill)+"</td><td>"+reportMoney(allEligible)+"</td><td>"+reportMoney(sales(rows))+"</td><td>"+reportMoney(comm(rows))+"</td></tr></tbody></table></section>";
+ }else{
+   sections=staffGroups.map(g=>{
+     const body=g.items.map(r=>{const s=split.get(r.id)||{fill:0,commissionable:0},c=commission(r);return "<tr><td>"+esc(r.performance_date)+"</td><td>"+esc(r.club)+"</td><td>"+esc(r.bill_number)+"</td><td>"+esc(r.customer_name)+"</td><td>"+esc(r.customer_contact)+"</td><td>"+reportMoney(r.total_amount)+"</td><td>"+esc(r.discount_type)+"</td><td>"+reportMoney(r.amount_after_discount)+"</td><td>"+(r.club==="VIBE CLUB"?reportMoney(s.fill):"—")+"</td><td>"+(r.club==="VIBE CLUB"?reportMoney(s.commissionable):"—")+"</td><td>"+Number(r.commission_rate)+"%</td><td>"+reportMoney(c)+"</td></tr>"}).join("");
+     return "<section class='staff-section'><h2>"+esc(g.person?.full_name||"Staff")+" · "+esc(g.person?.staff_id||"")+"</h2>"+totalRow(g.items)+"<table><thead><tr><th>Date</th><th>Club</th><th>Bill</th><th>Customer</th><th>Contact</th><th>Total</th><th>Discount</th><th>After Discount</th><th>VIBE Target Fill</th><th>VIBE Commissionable</th><th>Rate</th><th>Commission</th></tr></thead><tbody>"+body+"</tbody></table></section>";
+   }).join("")+"<section class='grand-total'><h2>All Staff Total</h2>"+totalRow(rows)+"</section>";
+ }
+ const title=(reportType==="summary"?"Summary":"Detail")+" Percentage Performance Report",scope=staffOnly?"Individual Staff":"All Staff",dateLabel=new Date(month+"-01T00:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"});
+ const w=window.open("","_blank");if(!w){say("percentageReportMessage","Allow pop-ups to open the report.",true);return}
+ w.document.write("<html><head><title>"+title+"</title><style>body{font:12px Arial;margin:24px;color:#182338}h1{font-size:22px}h2{font-size:16px;margin:20px 0 6px}.staff-section{page-break-inside:avoid;margin-top:22px}.grand-total{margin-top:28px;padding-top:12px;border-top:2px solid #182338}table{width:100%;border-collapse:collapse;margin:12px 0 24px}th,td{border:1px solid #ccd3dd;padding:6px;text-align:left;font-size:9px}th{background:#eef2f7}.grand{font-weight:bold;background:#e8eef7}.totals{margin:8px 0 14px}.sign{display:grid;grid-template-columns:1fr 1fr;gap:38px;margin-top:40px}.sign div{border-top:1px solid #333;padding-top:7px}@media print{body{margin:12mm}}</style></head><body><h1>PONTOON CRM</h1><p>"+title+" · "+scope+" · "+dateLabel+" · "+(club||"All clubs")+"</p>"+sections+"<div class='sign'><div>Prepared by</div><div>Checked by</div><div>Verified by</div><div>Approved by</div></div><script>window.onload=function(){window.print()}</script></body></html>");
+ w.document.close();say("percentageReportMessage",(savePdf?"PDF report opened. Choose Save as PDF in the print destination.":"Report opened in a new tab.")+" "+(reportType==="summary"?"Summary":"Detail")+" · "+scope+".");
 }
 $("percentageReportMonth").value=reportMonthDefault();
 $("printAllPercentageReport").addEventListener("click",()=>makePercentagePrint(false));
