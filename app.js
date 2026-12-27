@@ -488,6 +488,36 @@ async function loadPercentagePerformance(){
   }));
 }
 $("refreshPercentage").addEventListener("click",loadPercentagePerformance);
+
+function reportMoney(n){return "$"+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function reportMonthDefault(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
+async function makePercentagePrint(staffOnly){
+ const month=$("percentageReportMonth").value,club=$("percentageReportClub").value,staffId=isManager()?$("percentageReportStaff").value:currentUser.id;
+ if(!month){say("percentageReportMessage","Select a month first.",true);return}
+ if(staffOnly&&isManager()&&!staffId){say("percentageReportMessage","Select a staff member for an individual statement.",true);return}
+ const nextMonth=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1).toISOString().slice(0,10);
+ const {data,error}=await db.from("staff_percentage_performance").select("*").gte("performance_date",month+"-01").lt("performance_date",nextMonth).order("performance_date").order("created_at");
+ if(error){say("percentageReportMessage",error.message,true);return}
+ const all=data||[],vibe=all.filter(r=>r.club==="VIBE CLUB"),running=new Map(),earned=new Map(),split=new Map();
+ vibe.forEach(r=>{const key=r.created_by+"|"+String(r.performance_date).slice(0,7),before=running.get(key)||0,amount=Number(r.amount_after_discount||0),fill=Math.min(amount,Math.max(0,5000-before)),excess=Math.max(0,before+amount-5000)-Math.max(0,before-5000);split.set(r.id,{fill:fill,commissionable:Math.max(0,amount-fill)});earned.set(r.id,Number((excess*Number(r.commission_rate||0)/100).toFixed(2)));running.set(key,before+amount)});
+ let rows=all.filter(r=>(!club||r.club===club)&&(!staffOnly||r.created_by===staffId));
+ if(!rows.length){say("percentageReportMessage","No records found for this month and selection.",true);return}
+ const ids=[...new Set(rows.map(r=>r.created_by))],staffRes=await db.from("profiles").select("id,full_name,staff_id").in("id",ids),staffMap=new Map((staffRes.data||[]).map(s=>[s.id,s]));
+ const groups=staffOnly?[[staffId,rows]]:[["all",rows]];
+ const sections=groups.map(g=>{const id=g[0],items=g[1],person=staffMap.get(id),sales=items.reduce((n,r)=>n+Number(r.amount_after_discount||0),0),comm=items.reduce((n,r)=>n+(r.club==="VIBE CLUB"?(earned.get(r.id)||0):Number(r.commission_amount||0)),0);
+ const body=items.map(r=>{const s=split.get(r.id)||{commissionable:0},c=r.club==="VIBE CLUB"?(earned.get(r.id)||0):Number(r.commission_amount||0);return "<tr><td>"+esc(r.performance_date)+"</td><td>"+esc(r.club)+"</td><td>"+esc(r.bill_number)+"</td><td>"+esc(r.customer_name)+"</td><td>"+esc(r.customer_contact)+"</td><td>"+reportMoney(r.total_amount)+"</td><td>"+esc(r.discount_type)+"</td><td>"+reportMoney(r.amount_after_discount)+"</td><td>"+(r.club==="VIBE CLUB"?reportMoney(s.commissionable):"—")+"</td><td>"+Number(r.commission_rate)+"%</td><td>"+reportMoney(c)+"</td></tr>"}).join("");
+ return "<section><h2>"+(staffOnly?esc(person?.full_name||"Staff")+" · "+esc(person?.staff_id||""):"All Staff")+"</h2><p>Total sales: <b>"+reportMoney(sales)+"</b> · Total commission: <b>"+reportMoney(comm)+"</b></p><table><thead><tr><th>Date</th><th>Club</th><th>Bill</th><th>Customer</th><th>Contact</th><th>Total</th><th>Discount</th><th>After discount</th><th>VIBE commissionable</th><th>Rate</th><th>Commission</th></tr></thead><tbody>"+body+"</tbody></table></section>";
+ }).join("");
+ const title=staffOnly?"Individual Staff Statement":"Monthly Percentage Performance Report",dateLabel=new Date(month+"-01T00:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"});
+ const w=window.open("","_blank");if(!w){say("percentageReportMessage","Allow pop-ups to print this report.",true);return}
+ w.document.write("<html><head><title>"+title+"</title><style>body{font:12px Arial;margin:24px;color:#182338}table{width:100%;border-collapse:collapse;margin:12px 0 28px}th,td{border:1px solid #ccd3dd;padding:6px;text-align:left;font-size:10px}th{background:#eef2f7}h1{font-size:22px}.sign{display:grid;grid-template-columns:1fr 1fr;gap:38px;margin-top:40px}.sign div{border-top:1px solid #333;padding-top:7px}@media print{body{margin:12mm}}</style></head><body><h1>PONTOON CRM</h1><p>"+title+" · "+dateLabel+" · "+(club||"All clubs")+"</p>"+sections+"<div class='sign'><div>Prepared by</div><div>Checked by</div><div>Verified by</div><div>Approved by</div></div><script>window.onload=function(){window.print()}</script></body></html>");
+ w.document.close();say("percentageReportMessage","Report prepared. Select a printer or Save as PDF.");
+}
+$("percentageReportMonth").value=reportMonthDefault();
+$("printAllPercentageReport").addEventListener("click",()=>makePercentagePrint(false));
+$("printStaffPercentageReport").addEventListener("click",()=>makePercentagePrint(true));
+if(isManager()){$("percentageReportStaffWrap").classList.remove("hidden");db.from("profiles").select("id,full_name,staff_id").eq("active",true).order("full_name").then(({data,error})=>{if(!error)$("percentageReportStaff").innerHTML='<option value="">All staff</option>'+(data||[]).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.full_name)+' · '+esc(s.staff_id||"")+'</option>').join("")})}
+
 $("percentageForm").addEventListener("submit",async e=>{
   e.preventDefault();say("percentageMessage","Saving record…");
   const calc=percentageCalculation();
