@@ -491,11 +491,12 @@ $("refreshPercentage").addEventListener("click",loadPercentagePerformance);
 
 function reportMoney(n){return "$"+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function reportMonthDefault(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
-async function makePercentagePrint(staffOnly){
+async function makePercentagePrint(staffOnly,savePdf=false){
  const month=$("percentageReportMonth").value,club=$("percentageReportClub").value,staffId=isManager()?$("percentageReportStaff").value:currentUser.id;
  if(!month){say("percentageReportMessage","Select a month first.",true);return}
  if(staffOnly&&isManager()&&!staffId){say("percentageReportMessage","Select a staff member for an individual statement.",true);return}
- const nextMonth=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1).toISOString().slice(0,10);
+ const year=Number(month.slice(0,4)),monthNumber=Number(month.slice(5,7));
+ const nextMonth=monthNumber===12?(year+1)+"-01-01":year+"-"+String(monthNumber+1).padStart(2,"0")+"-01";
  const {data,error}=await db.from("staff_percentage_performance").select("*").gte("performance_date",month+"-01").lt("performance_date",nextMonth).order("performance_date").order("created_at");
  if(error){say("percentageReportMessage",error.message,true);return}
  const all=data||[],vibe=all.filter(r=>r.club==="VIBE CLUB"),running=new Map(),earned=new Map(),split=new Map();
@@ -511,7 +512,7 @@ async function makePercentagePrint(staffOnly){
  const title=staffOnly?"Individual Staff Statement":"Monthly Percentage Performance Report",dateLabel=new Date(month+"-01T00:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"});
  const w=window.open("","_blank");if(!w){say("percentageReportMessage","Allow pop-ups to print this report.",true);return}
  w.document.write("<html><head><title>"+title+"</title><style>body{font:12px Arial;margin:24px;color:#182338}table{width:100%;border-collapse:collapse;margin:12px 0 28px}th,td{border:1px solid #ccd3dd;padding:6px;text-align:left;font-size:10px}th{background:#eef2f7}h1{font-size:22px}.sign{display:grid;grid-template-columns:1fr 1fr;gap:38px;margin-top:40px}.sign div{border-top:1px solid #333;padding-top:7px}@media print{body{margin:12mm}}</style></head><body><h1>PONTOON CRM</h1><p>"+title+" · "+dateLabel+" · "+(club||"All clubs")+"</p>"+sections+"<div class='sign'><div>Prepared by</div><div>Checked by</div><div>Verified by</div><div>Approved by</div></div><script>window.onload=function(){window.print()}</script></body></html>");
- w.document.close();say("percentageReportMessage","Report prepared. Select a printer or Save as PDF.");
+ w.document.close();say("percentageReportMessage",savePdf?"PDF is ready. In the print window, choose Destination: Save as PDF, then click Save.":"Report prepared. Select a printer to print.");
 }
 $("percentageReportMonth").value=reportMonthDefault();
 $("printAllPercentageReport").addEventListener("click",()=>makePercentagePrint(false));
