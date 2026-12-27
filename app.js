@@ -495,7 +495,8 @@ async function makePercentagePrint(staffOnly){
  const month=$("percentageReportMonth").value,club=$("percentageReportClub").value,staffId=isManager()?$("percentageReportStaff").value:currentUser.id;
  if(!month){say("percentageReportMessage","Select a month first.",true);return}
  if(staffOnly&&isManager()&&!staffId){say("percentageReportMessage","Select a staff member for an individual statement.",true);return}
- const nextMonth=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1).toISOString().slice(0,10);\n const {data,error}=await db.from("staff_percentage_performance").select("*").gte("performance_date",month+"-01").lt("performance_date",nextMonth).order("performance_date").order("created_at");
+ const nextMonth=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1).toISOString().slice(0,10);
+ const {data,error}=await db.from("staff_percentage_performance").select("*").gte("performance_date",month+"-01").lt("performance_date",nextMonth).order("performance_date").order("created_at");
  if(error){say("percentageReportMessage",error.message,true);return}
  const all=data||[],vibe=all.filter(r=>r.club==="VIBE CLUB"),running=new Map(),earned=new Map(),split=new Map();
  vibe.forEach(r=>{const key=r.created_by+"|"+String(r.performance_date).slice(0,7),before=running.get(key)||0,amount=Number(r.amount_after_discount||0),fill=Math.min(amount,Math.max(0,5000-before)),excess=Math.max(0,before+amount-5000)-Math.max(0,before-5000);split.set(r.id,{fill:fill,commissionable:Math.max(0,amount-fill)});earned.set(r.id,Number((excess*Number(r.commission_rate||0)/100).toFixed(2)));running.set(key,before+amount)});
