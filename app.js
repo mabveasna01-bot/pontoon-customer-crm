@@ -437,7 +437,15 @@ async function loadPercentagePerformance(){
   const {data,error}=await q;
   if(error){box.textContent="Could not load records: "+error.message;return}
   if(!data?.length){box.innerHTML="<div class='empty'>No performance records yet.</div>";return}
-  box.innerHTML=`<table><thead><tr><th>Date</th><th>Club</th><th>Bill No.</th><th>Customer</th><th>Contact</th><th>Total</th><th>Discount</th><th>After Discount</th><th>Rate</th><th>Commission</th></tr></thead><tbody>${data.map(r=>`<tr><td>${esc(r.performance_date)}</td><td>${esc(r.club)}</td><td>${esc(r.bill_number)}</td><td>${esc(r.customer_name)}</td><td>${esc(r.customer_contact)}</td><td>${money(r.total_amount)}</td><td>${esc(r.discount_type)}</td><td><b>${money(r.amount_after_discount)}</b></td><td>${Number(r.commission_rate)}%</td><td><b>${money(r.commission_amount)}</b></td></tr>`).join("")}</tbody></table>`;
+  box.innerHTML=`<table><thead><tr><th>Date</th><th>Club</th><th>Bill No.</th><th>Customer</th><th>Contact</th><th>Total</th><th>Discount</th><th>After Discount</th><th>Rate</th><th>Commission</th><th>Action</th></tr></thead><tbody>${data.map(r=>`<tr><td>${esc(r.performance_date)}</td><td>${esc(r.club)}</td><td>${esc(r.bill_number)}</td><td>${esc(r.customer_name)}</td><td>${esc(r.customer_contact)}</td><td>${money(r.total_amount)}</td><td>${esc(r.discount_type)}</td><td><b>${money(r.amount_after_discount)}</b></td><td>${Number(r.commission_rate)}%</td><td><b>${money(r.commission_amount)}</b></td><td>${(r.created_by===currentUser.id||isManager())?`<button class="table-action danger" data-delete-percentage="${r.id}">Delete</button>`:"—"}</td></tr>`).join("")}</tbody></table>`;
+  box.querySelectorAll("[data-delete-percentage]").forEach(button=>button.addEventListener("click",async()=>{
+    const row=data.find(item=>item.id===button.dataset.deletePercentage);
+    if(!row||!confirm(`Delete percentage record for ${row.customer_name} (Bill ${row.bill_number})? This cannot be undone.`))return;
+    button.disabled=true;
+    const {error:deleteError}=await db.from("staff_percentage_performance").delete().eq("id",row.id);
+    if(deleteError){button.disabled=false;alert("Could not delete record: "+deleteError.message);return}
+    await loadPercentagePerformance();
+  }));
 }
 $("refreshPercentage").addEventListener("click",loadPercentagePerformance);
 $("percentageForm").addEventListener("submit",async e=>{
