@@ -187,3 +187,5 @@
   .performance-club-section .metric-row{font-size:14px;flex-direction:column;align-items:flex-start}
   .performance-club-section .metric-row b{font-size:16px}
 }
+
+.monthly-report-panel .filter-strip input,.monthly-report-panel .filter-strip select{min-width:190px;border:1px solid var(--line);border-radius:8px;padding:10px;background:#fff;color:var(--ink)}.monthly-report-panel .report-actions{flex-wrap:wrap}@media(max-width:600px){.monthly-report-panel .report-actions .btn{width:100%}}
