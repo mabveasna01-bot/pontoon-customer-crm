@@ -34,9 +34,9 @@
     <div class="auth-card">
       <div class="auth-switch"><button class="auth-tab active" data-auth-tab="login">Login</button><button class="auth-tab" data-auth-tab="register">Create account</button></div>
       <form id="loginForm" class="auth-form"><h2>Welcome back</h2><p class="muted">Sign in with your staff account.</p>
-        <label>Email address<input id="loginEmail" type="email" autocomplete="username" required></label>
+        <label>Staff ID<input id="loginStaffId" type="text" autocomplete="username" maxlength="40" required placeholder="Enter your Staff ID"></label>
         <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
-        <button class="btn btn-primary" type="submit">Sign in</button><button id="forgotPasswordBtn" class="text-btn" type="button">Forgot password?</button><p id="loginMessage" class="message"></p>
+        <button class="btn btn-primary" type="submit">Sign in</button><p id="loginMessage" class="message"></p>
       </form>
       <form id="passwordRecoveryForm" class="auth-form hidden"><h2>Set a new password</h2><p class="muted">Choose a new password for your staff account.</p>
         <label>New password<input id="newPassword" type="password" minlength="8" autocomplete="new-password" required></label>
