@@ -65,13 +65,10 @@ $("saveStaffProfile").addEventListener("click",async()=>{
  if(file&&!["image/jpeg","image/png","image/webp"].includes(file.type)){say("staffProfileMessage","Use JPG, PNG or WebP.",true);return}
  if(file&&file.size>5*1024*1024){say("staffProfileMessage","Photo must be 5 MB or smaller.",true);return}
  say("staffProfileMessage","Saving profile…");
- const {data:dupes,error:dupErr}=await db.from("profiles").select("id").ilike("full_name",name).neq("id",currentUser.id).limit(1);
- if(dupErr){say("staffProfileMessage",dupErr.message,true);return}
- if(dupes?.length){say("staffProfileMessage","That name is already used. Please choose a unique full name for login.",true);return}
  let path=profile.avatar_path||null;
  if(file){const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[file.type];path=currentUser.id+"/"+crypto.randomUUID()+"."+ext;const {error}=await db.storage.from("pontoon-staff-photos").upload(path,file,{contentType:file.type,upsert:false});if(error){say("staffProfileMessage",error.message,true);return}}
  const {data,error}=await db.from("profiles").update({full_name:name,avatar_path:path}).eq("id",currentUser.id).select("id,full_name,staff_id,email,role,active,avatar_path").single();
- if(error){if(file&&path)await db.storage.from("pontoon-staff-photos").remove([path]);say("staffProfileMessage",error.message,true);return}
+ if(error){if(file&&path)await db.storage.from("pontoon-staff-photos").remove([path]);say("staffProfileMessage",error.code==="23505"?"That staff name is already in use. Please choose a unique name for login.":error.message,true);return}
  const old=profile.avatar_path;profile=data;if(file&&old&&old!==path)await db.storage.from("pontoon-staff-photos").remove([old]);
  $("headerUser").textContent=profile.full_name;$("welcomeLine").textContent="Signed in as "+profile.full_name;renderStaffAvatar();$("staffProfilePhoto").value="";say("staffProfileMessage","Profile updated successfully.");
 });
