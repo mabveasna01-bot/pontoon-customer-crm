@@ -105,8 +105,12 @@ $("registerForm").addEventListener("submit",async e=>{
 });
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();say("loginMessage","Signing in…");
-  const {data,error}=await db.auth.signInWithPassword({email:$("loginEmail").value.trim().toLowerCase(),password:$("loginPassword").value});
-  if(error){say("loginMessage",error.message,true);return}currentUser=data.user;
+  const response=await fetch(SUPABASE_URL+"/functions/v1/staff-id-login",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY},body:JSON.stringify({staff_id:$("loginStaffId").value.trim(),password:$("loginPassword").value})});
+  const result=await response.json().catch(()=>({error:"Unable to sign in. Please try again."}));
+  if(!response.ok||!result.session){say("loginMessage",result.error||"Invalid Staff ID or password.",true);return}
+  const {data,error}=await db.auth.setSession({access_token:result.session.access_token,refresh_token:result.session.refresh_token});
+  if(error||!data.user){say("loginMessage",error?.message||"Unable to start your session.",true);return}
+  currentUser=data.user;
   if(currentUser.user_metadata?.password_change_required){showMandatoryPasswordChange();return}
   try{await loadProfile();showApp()}catch(err){await db.auth.signOut();currentUser=null;say("loginMessage",err.message,true)}
 });
