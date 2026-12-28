@@ -128,7 +128,7 @@ $("mandatoryPasswordChangeForm").addEventListener("submit",async e=>{
   if(error){say("mandatoryPasswordMessage",error.message,true);return}
   currentUser=data.user;try{await loadProfile();showApp()}catch(err){say("mandatoryPasswordMessage",err.message,true)}
 });
-$("forgotPasswordBtn").addEventListener("click",async()=>{const email=$("loginEmail").value.trim().toLowerCase();if(!email){say("loginMessage","Enter your email first.",true);return}say("loginMessage","Requesting password reset…");const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});say("loginMessage",error?error.message:"If this email is registered, a reset link will be sent. Check your inbox and spam folder.",!!error)});
+
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();location.reload()});
 
 
