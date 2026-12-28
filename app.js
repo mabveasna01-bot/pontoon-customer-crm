@@ -43,15 +43,43 @@ $("passwordRecoveryForm").addEventListener("submit",async e=>{
 document.querySelectorAll(".auth-tab").forEach(b=>b.addEventListener("click",()=>authTab(b.dataset.authTab)));
 
 async function loadProfile(){
-  const {data,error}=await db.from("profiles").select("id,full_name,staff_id,email,role,active").eq("id",currentUser.id).single();
+  const {data,error}=await db.from("profiles").select("id,full_name,staff_id,email,role,active,avatar_path").eq("id",currentUser.id).single();
   if(error||!data)throw new Error("Staff profile not found. Contact management.");
   if(data.active!==true)throw new Error("Your staff account is inactive. Contact management.");
   if(!["staff","supervisor","management","admin"].includes(data.role))throw new Error("Invalid staff role.");
   profile=data;
 }
+
+function renderStaffAvatar(){
+ const img=$("staffProfilePreview"),initials=$("staffProfileInitials");if(!img||!initials)return;
+ img.hidden=true;img.removeAttribute("src");initials.hidden=false;
+ initials.textContent=(profile?.full_name||"P").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
+ if(profile?.avatar_path)db.storage.from("pontoon-staff-photos").createSignedUrl(profile.avatar_path,3600).then(({data,error})=>{if(!error&&data?.signedUrl){img.src=data.signedUrl;img.hidden=false;initials.hidden=true}});
+}
+function openStaffProfile(){$("staffProfileName").value=profile?.full_name||"";$("staffProfilePhoto").value="";say("staffProfileMessage","");$("staffProfileModal").classList.remove("hidden");renderStaffAvatar()}
+function closeStaffProfile(){$("staffProfileModal").classList.add("hidden")}
+$("openStaffProfile").addEventListener("click",openStaffProfile);$("closeStaffProfile").addEventListener("click",closeStaffProfile);$("cancelStaffProfile").addEventListener("click",closeStaffProfile);
+$("saveStaffProfile").addEventListener("click",async()=>{
+ const name=$("staffProfileName").value.trim(),file=$("staffProfilePhoto").files?.[0];
+ if(!name){say("staffProfileMessage","Please enter your full name.",true);return}
+ if(file&&!["image/jpeg","image/png","image/webp"].includes(file.type)){say("staffProfileMessage","Use JPG, PNG or WebP.",true);return}
+ if(file&&file.size>5*1024*1024){say("staffProfileMessage","Photo must be 5 MB or smaller.",true);return}
+ say("staffProfileMessage","Saving profile…");
+ const {data:dupes,error:dupErr}=await db.from("profiles").select("id").ilike("full_name",name).neq("id",currentUser.id).limit(1);
+ if(dupErr){say("staffProfileMessage",dupErr.message,true);return}
+ if(dupes?.length){say("staffProfileMessage","That name is already used. Please choose a unique full name for login.",true);return}
+ let path=profile.avatar_path||null;
+ if(file){const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[file.type];path=currentUser.id+"/"+crypto.randomUUID()+"."+ext;const {error}=await db.storage.from("pontoon-staff-photos").upload(path,file,{contentType:file.type,upsert:false});if(error){say("staffProfileMessage",error.message,true);return}}
+ const {data,error}=await db.from("profiles").update({full_name:name,avatar_path:path}).eq("id",currentUser.id).select("id,full_name,staff_id,email,role,active,avatar_path").single();
+ if(error){if(file&&path)await db.storage.from("pontoon-staff-photos").remove([path]);say("staffProfileMessage",error.message,true);return}
+ const old=profile.avatar_path;profile=data;if(file&&old&&old!==path)await db.storage.from("pontoon-staff-photos").remove([old]);
+ $("headerUser").textContent=profile.full_name;$("welcomeLine").textContent="Signed in as "+profile.full_name;renderStaffAvatar();$("staffProfilePhoto").value="";say("staffProfileMessage","Profile updated successfully.");
+});
+
 function showApp(){
   $("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");
-  $("headerUser").textContent=profile.full_name||currentUser.email;$("welcomeLine").textContent=`Signed in as ${profile.full_name||currentUser.email}`;$("roleBadge").textContent=profile.role.toUpperCase();
+  $("headerUser").textContent=profile.full_name||currentUser.email;
+  renderStaffAvatar();$("welcomeLine").textContent=`Signed in as ${profile.full_name||currentUser.email}`;$("roleBadge").textContent=profile.role.toUpperCase();
   document.querySelectorAll(".manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
   $("customerScope").textContent=isManager()?"Management view: all customers allowed by policy.":"Staff view: only customers you registered.";
   $("welcomeMenu").classList.remove("hidden");
