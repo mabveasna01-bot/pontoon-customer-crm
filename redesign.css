@@ -289,3 +289,12 @@ header.topbar > a.topbar-center-logo img{
 .pr-stat-grid{margin:18px 0 22px}.pr-stat-grid .stat-card strong{font-size:clamp(20px,3vw,30px)}#page-pontoon-pr .filter-strip{margin:14px 0}
 
 .profile-modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px;background:#081426aa}.profile-modal.hidden{display:none}.profile-modal-card{width:min(620px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:24px;box-shadow:0 24px 70px #0005}.staff-profile-editor{display:grid;grid-template-columns:104px 1fr;gap:20px;align-items:start;margin-top:18px}.staff-profile-avatar{width:104px;height:104px;border-radius:50%;object-fit:cover;border:3px solid #dce6f4}.staff-profile-initials{display:flex;align-items:center;justify-content:center;background:#eaf0fa;color:#244d89;font-size:28px;font-weight:800}.staff-profile-fields{display:grid;gap:12px}.staff-profile-fields label{display:grid;gap:6px;font-weight:700}.staff-profile-fields input{width:100%;padding:11px;border:1px solid #ccd7e5;border-radius:9px}.profile-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}@media(max-width:560px){.profile-modal-card{padding:17px}.staff-profile-editor{grid-template-columns:1fr}.staff-profile-avatar{width:88px;height:88px}.profile-actions{flex-direction:column}.profile-actions button{width:100%}}
+
+/* Staff profile pictures beside names in the header and staff directory */
+.header-identity{display:inline-flex;align-items:center;gap:9px;min-width:0}
+.header-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #dce6f4;box-shadow:0 2px 8px #0002}
+.header-avatar[hidden]{display:none}
+.staff-name-cell{display:inline-flex;align-items:center;gap:10px;min-width:180px}
+.staff-list-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;object-fit:cover;border:2px solid #dce6f4}
+.staff-list-initials{display:inline-flex;align-items:center;justify-content:center;background:#eaf0fa;color:#244d89;font-size:11px;font-weight:800}
+@media(max-width:480px){.header-identity{gap:6px}.header-avatar{width:30px;height:30px}}
