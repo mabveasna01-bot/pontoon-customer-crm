@@ -43,6 +43,11 @@
         <label>Confirm new password<input id="confirmNewPassword" type="password" minlength="8" autocomplete="new-password" required></label>
         <button class="btn btn-primary" type="submit">Update password</button><p id="passwordRecoveryMessage" class="message"></p>
       </form>
+      <form id="mandatoryPasswordChangeForm" class="auth-form hidden"><h2>Create your password</h2><p class="muted">Your administrator provided a temporary password. Choose a private password to continue.</p>
+        <label>New password<input id="mandatoryNewPassword" type="password" minlength="8" autocomplete="new-password" required></label>
+        <label>Confirm new password<input id="mandatoryConfirmPassword" type="password" minlength="8" autocomplete="new-password" required></label>
+        <button class="btn btn-primary" type="submit">Save password and continue</button><p id="mandatoryPasswordMessage" class="message"></p>
+      </form>
       <form id="registerForm" class="auth-form hidden"><h2>Create staff account</h2><p class="muted">Register using your staff details.</p>
         <label>Full name<input id="registerName" required maxlength="100"></label><label>Staff ID<input id="registerStaffId" required maxlength="40"></label>
         <label>Email<input id="registerEmail" type="email" required></label><label>Password<input id="registerPassword" type="password" minlength="8" required></label>
