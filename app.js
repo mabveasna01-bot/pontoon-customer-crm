@@ -50,11 +50,18 @@ async function loadProfile(){
   profile=data;
 }
 
+function staffInitials(name){return (name||"P").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()}
+async function staffPhotoUrl(path){if(!path)return null;const {data,error}=await db.storage.from("pontoon-staff-photos").createSignedUrl(path,3600);return error?null:data?.signedUrl||null}
+async function renderHeaderAvatar(){
+ const img=$("headerAvatar");if(!img)return;
+ img.hidden=true;img.removeAttribute("src");
+ if(profile?.avatar_path){const url=await staffPhotoUrl(profile.avatar_path);if(url){img.src=url;img.hidden=false}}
+}
 function renderStaffAvatar(){
  const img=$("staffProfilePreview"),initials=$("staffProfileInitials");if(!img||!initials)return;
  img.hidden=true;img.removeAttribute("src");initials.hidden=false;
- initials.textContent=(profile?.full_name||"P").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
- if(profile?.avatar_path)db.storage.from("pontoon-staff-photos").createSignedUrl(profile.avatar_path,3600).then(({data,error})=>{if(!error&&data?.signedUrl){img.src=data.signedUrl;img.hidden=false;initials.hidden=true}});
+ initials.textContent=staffInitials(profile?.full_name);
+ if(profile?.avatar_path)staffPhotoUrl(profile.avatar_path).then(url=>{if(url){img.src=url;img.hidden=false;initials.hidden=true}});
 }
 function openStaffProfile(){$("staffProfileName").value=profile?.full_name||"";$("staffProfilePhoto").value="";say("staffProfileMessage","");$("staffProfileModal").classList.remove("hidden");renderStaffAvatar()}
 function closeStaffProfile(){$("staffProfileModal").classList.add("hidden")}
@@ -70,13 +77,13 @@ $("saveStaffProfile").addEventListener("click",async()=>{
  const {data,error}=await db.from("profiles").update({full_name:name,avatar_path:path}).eq("id",currentUser.id).select("id,full_name,staff_id,email,role,active,avatar_path").single();
  if(error){if(file&&path)await db.storage.from("pontoon-staff-photos").remove([path]);say("staffProfileMessage",error.code==="23505"?"That staff name is already in use. Please choose a unique name for login.":error.message,true);return}
  const old=profile.avatar_path;profile=data;if(file&&old&&old!==path)await db.storage.from("pontoon-staff-photos").remove([old]);
- $("headerUser").textContent=profile.full_name;$("welcomeLine").textContent="Signed in as "+profile.full_name;renderStaffAvatar();$("staffProfilePhoto").value="";say("staffProfileMessage","Profile updated successfully.");
+ $("headerUser").textContent=profile.full_name;renderHeaderAvatar();$("welcomeLine").textContent="Signed in as "+profile.full_name;renderStaffAvatar();$("staffProfilePhoto").value="";say("staffProfileMessage","Profile updated successfully.");
 });
 
 function showApp(){
   $("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");
   $("headerUser").textContent=profile.full_name||currentUser.email;
-  renderStaffAvatar();$("welcomeLine").textContent=`Signed in as ${profile.full_name||currentUser.email}`;$("roleBadge").textContent=profile.role.toUpperCase();
+  renderHeaderAvatar();renderStaffAvatar();$("welcomeLine").textContent=`Signed in as ${profile.full_name||currentUser.email}`;$("roleBadge").textContent=profile.role.toUpperCase();
   document.querySelectorAll(".manager-only").forEach(x=>x.classList.toggle("hidden",!isManager()));
   $("customerScope").textContent=isManager()?"Management view: all customers allowed by policy.":"Staff view: only customers you registered.";
   $("welcomeMenu").classList.remove("hidden");
@@ -483,7 +490,7 @@ async function loadStaff(){
   const box=$("staffList");box.innerHTML="<p class='muted'>Loading…</p>";
   const {data,error}=await db.rpc("admin_list_staff");
   if(error){box.textContent=error.message;return}
-  box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-reset-staff="${x.id}">Reset password</button> <button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>`}</td></tr>`).join("")}</tbody></table>`;
+  const staffRows=data||[];const {data:photoRows}=await db.from("profiles").select("id,avatar_path").in("id",staffRows.map(x=>x.id));const photoPaths=new Map((photoRows||[]).map(x=>[x.id,x.avatar_path]));const photoUrls=await Promise.all(staffRows.map(x=>staffPhotoUrl(photoPaths.get(x.id))));box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${staffRows.map((x,i)=>`<tr><td><span class="staff-name-cell">${photoUrls[i]?`<img class="staff-list-avatar" src="${photoUrls[i]}" alt="">`:`<span class="staff-list-avatar staff-list-initials">${esc(staffInitials(x.full_name))}</span>`}<b>${esc(x.full_name)}</b></span></td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-reset-staff="${x.id}">Reset password</button> <button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>`}</td></tr>`).join("")}</tbody></table>`;
   box.querySelectorAll("[data-reset-staff]").forEach(b=>b.addEventListener("click",async()=>{
     const row=(data||[]).find(x=>x.id===b.dataset.resetStaff);
     if(!row||!confirm("Generate a NEW temporary password for "+row.full_name+"? Their previous temporary password will stop working."))return;
