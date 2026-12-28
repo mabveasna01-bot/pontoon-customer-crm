@@ -107,7 +107,22 @@ $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();say("loginMessage","Signing in…");
   const {data,error}=await db.auth.signInWithPassword({email:$("loginEmail").value.trim().toLowerCase(),password:$("loginPassword").value});
   if(error){say("loginMessage",error.message,true);return}currentUser=data.user;
+  if(currentUser.user_metadata?.password_change_required){showMandatoryPasswordChange();return}
   try{await loadProfile();showApp()}catch(err){await db.auth.signOut();currentUser=null;say("loginMessage",err.message,true)}
+});
+function showMandatoryPasswordChange(){
+  $("loginForm").classList.add("hidden");$("registerForm").classList.add("hidden");$("passwordRecoveryForm").classList.add("hidden");
+  $("mandatoryPasswordChangeForm").classList.remove("hidden");document.querySelector(".auth-switch").classList.add("hidden");
+  say("mandatoryPasswordMessage","For account security, create your own password before continuing.");
+}
+$("mandatoryPasswordChangeForm").addEventListener("submit",async e=>{
+  e.preventDefault();const password=$("mandatoryNewPassword").value;
+  if(password.length<8){say("mandatoryPasswordMessage","Use at least 8 characters.",true);return}
+  if(password!==$("mandatoryConfirmPassword").value){say("mandatoryPasswordMessage","Passwords do not match.",true);return}
+  say("mandatoryPasswordMessage","Updating your password…");
+  const {data,error}=await db.auth.updateUser({password,data:{...(currentUser.user_metadata||{}),password_change_required:false}});
+  if(error){say("mandatoryPasswordMessage",error.message,true);return}
+  currentUser=data.user;try{await loadProfile();showApp()}catch(err){say("mandatoryPasswordMessage",err.message,true)}
 });
 $("forgotPasswordBtn").addEventListener("click",async()=>{const email=$("loginEmail").value.trim().toLowerCase();if(!email){say("loginMessage","Enter your email first.",true);return}say("loginMessage","Requesting password reset…");const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});say("loginMessage",error?error.message:"If this email is registered, a reset link will be sent. Check your inbox and spam folder.",!!error)});
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();location.reload()});
@@ -439,7 +454,15 @@ async function loadStaff(){
   const box=$("staffList");box.innerHTML="<p class='muted'>Loading…</p>";
   const {data,error}=await db.rpc("admin_list_staff");
   if(error){box.textContent=error.message;return}
-  box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>`}</td></tr>`).join("")}</tbody></table>`;
+  box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-reset-staff="${x.id}">Reset password</button> <button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>`}</td></tr>`).join("")}</tbody></table>`;
+  box.querySelectorAll("[data-reset-staff]").forEach(b=>b.addEventListener("click",async()=>{
+    const row=(data||[]).find(x=>x.id===b.dataset.resetStaff);if(!row||!confirm("Generate a temporary password for "+row.full_name+"? They must change it at next login."))return;
+    b.disabled=true;b.textContent="Resetting…";const {data:sessionData}=await db.auth.getSession();
+    const response=await fetch(SUPABASE_URL+"/functions/v1/admin-reset-staff-password",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+sessionData.session.access_token},body:JSON.stringify({user_id:row.id})});
+    const result=await response.json().catch(()=>({error:"Unexpected server response."}));b.disabled=false;b.textContent="Reset password";
+    if(!response.ok||!result.success){alert(result.error||"Password reset failed.");return}
+    alert("Temporary password for "+row.full_name+":\\n\\n"+result.temporary_password+"\\n\\nShare this privately. The staff member must change it at next login.");
+  }));
   box.querySelectorAll("[data-staff]").forEach(b=>b.addEventListener("click",async()=>{const active=b.dataset.active!=="true";if(!confirm(`${active?"Reactivate":"Deactivate"} this account?`))return;const {error}=await db.rpc("admin_set_staff_active",{p_user_id:b.dataset.staff,p_active:active});if(error)alert(error.message);else loadStaff()}));
 }
 $("refreshStaff").addEventListener("click",loadStaff);
