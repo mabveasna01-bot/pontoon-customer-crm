@@ -456,12 +456,28 @@ async function loadStaff(){
   if(error){box.textContent=error.message;return}
   box.innerHTML=`<table><thead><tr><th>Name</th><th>Staff ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.staff_id)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${x.active?"Active":"Inactive"}</td><td>${x.id===currentUser.id?"Current account":`<button class="table-action" data-reset-staff="${x.id}">Reset password</button> <button class="table-action" data-staff="${x.id}" data-active="${x.active}">${x.active?"Deactivate":"Reactivate"}</button>`}</td></tr>`).join("")}</tbody></table>`;
   box.querySelectorAll("[data-reset-staff]").forEach(b=>b.addEventListener("click",async()=>{
-    const row=(data||[]).find(x=>x.id===b.dataset.resetStaff);if(!row||!confirm("Generate a temporary password for "+row.full_name+"? They must change it at next login."))return;
-    b.disabled=true;b.textContent="Resetting…";const {data:sessionData}=await db.auth.getSession();
-    const response=await fetch(SUPABASE_URL+"/functions/v1/admin-reset-staff-password",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+sessionData.session.access_token},body:JSON.stringify({user_id:row.id})});
-    const result=await response.json().catch(()=>({error:"Unexpected server response."}));b.disabled=false;b.textContent="Reset password";
-    if(!response.ok||!result.success){alert(result.error||"Password reset failed.");return}
-    alert("Temporary password for "+row.full_name+":\\n\\n"+result.temporary_password+"\\n\\nShare this privately. The staff member must change it at next login.");
+    const row=(data||[]).find(x=>x.id===b.dataset.resetStaff);
+    if(!row||!confirm("Generate a NEW temporary password for "+row.full_name+"? Their previous temporary password will stop working."))return;
+    b.disabled=true;b.textContent="Resetting…";
+    const {data:sessionData,error:sessionError}=await db.auth.getSession();
+    if(sessionError||!sessionData?.session?.access_token){b.disabled=false;b.textContent="Reset password";alert("Your management session has expired. Please sign in again.");return}
+    try{
+      const response=await fetch(SUPABASE_URL+"/functions/v1/admin-reset-staff-password",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+sessionData.session.access_token},body:JSON.stringify({user_id:row.id})});
+      const result=await response.json().catch(()=>({error:"Unexpected server response."}));
+      if(!response.ok||!result.success)throw new Error(result.error||("Password reset failed (HTTP "+response.status+")."));
+      let panel=$("temporaryPasswordResult");
+      if(!panel){panel=document.createElement("section");panel.id="temporaryPasswordResult";panel.className="panel";panel.style.cssText="border:2px solid #16834a;margin:16px 0;padding:18px;background:#f0fff5;color:#17251d";$("page-staff").prepend(panel)}
+      panel.innerHTML="";
+      const heading=document.createElement("h2");heading.textContent="Temporary password generated";panel.appendChild(heading);
+      const note=document.createElement("p");note.textContent="For "+(result.staff_name||row.full_name)+". Copy this password now and share it privately. It will not be shown again.";panel.appendChild(note);
+      const field=document.createElement("input");field.type="text";field.readOnly=true;field.autocomplete="off";field.value=result.temporary_password||"";field.style.cssText="width:100%;font-size:20px;padding:12px;letter-spacing:1px";panel.appendChild(field);
+      const copy=document.createElement("button");copy.type="button";copy.className="btn btn-primary";copy.textContent="Copy temporary password";copy.style.marginTop="12px";panel.appendChild(copy);
+      const status=document.createElement("p");status.setAttribute("aria-live","polite");status.style.marginTop="8px";panel.appendChild(status);
+      copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(field.value);status.textContent="Copied. Send it privately to the staff member."}catch(_){field.focus();field.select();status.textContent="Password selected. Use Copy from your device menu to copy it."}});
+      field.addEventListener("click",()=>{field.focus();field.select();status.textContent="Password selected. Use Copy from your device menu."});
+      panel.scrollIntoView({behavior:"smooth",block:"center"});
+    }catch(err){alert(err.message||"Password reset failed.");}
+    finally{b.disabled=false;b.textContent="Reset password"}
   }));
   box.querySelectorAll("[data-staff]").forEach(b=>b.addEventListener("click",async()=>{const active=b.dataset.active!=="true";if(!confirm(`${active?"Reactivate":"Deactivate"} this account?`))return;const {error}=await db.rpc("admin_set_staff_active",{p_user_id:b.dataset.staff,p_active:active});if(error)alert(error.message);else loadStaff()}));
 }
