@@ -236,7 +236,7 @@ function countBy(rows,key){const m=new Map();rows.forEach(x=>{const k=x[key]||"N
 function metricRow(label,value){return `<div class="metric-row"><span>${esc(label)}</span><b>${Number(value).toLocaleString()}</b></div>`}
 $("dashboardVenue").addEventListener("change",loadDashboard);$("dashboardPeriod").addEventListener("change",loadDashboard);$("refreshDashboard").addEventListener("click",loadDashboard);
 
-function customerMarkup(c){return `<tr><td><b>${esc(c.customer_code)}</b></td><td><strong>${esc(c.full_name)}</strong><div class="muted">${esc(c.phone)}</div></td><td>${esc(c.venue)}</td><td>${esc(c.customer_category||"—")}</td><td>${esc(c.nationality||"—")}</td><td><button class="table-action" data-customer="${c.id}">View profile</button></td></tr>`}
+function customerMarkup(c){return `<tr><td><b>${esc(c.customer_code)}</b></td><td><strong>${esc(c.full_name)}</strong><div class="muted">${esc(c.phone)}</div></td><td>${esc(c.venue)}</td><td>${esc(c.customer_category||"—")}</td><td>${esc(c.nationality||"—")}</td><td><button class="table-action" data-customer="${c.id}">View profile</button></td><td><button class="table-action danger" data-remove-customer="${c.id}" type="button">Remove</button></td></tr>`}
 async function searchCustomers(term,venue=""){
   let q=db.from("customers").select("*").order("created_at",{ascending:false}).limit(500);
   if(venue)q=q.eq("venue",venue);
@@ -244,13 +244,25 @@ async function searchCustomers(term,venue=""){
   if(term){const t=term.replace(/[,%()]/g," ").trim();q=q.or(`full_name.ilike.%${t}%,phone.ilike.%${t}%,customer_code.ilike.%${t}%`)}
   return await q;
 }
+async function removeCustomer(id){
+  const {data:customer,error:lookupError}=await db.from("customers").select("id,customer_code,full_name").eq("id",id).single();
+  if(lookupError||!customer){alert(lookupError?.message||"Customer record not found.");return}
+  if(!confirm(`Remove customer ${customer.customer_code||""} — ${customer.full_name||"this customer"}? This action cannot be undone.`))return;
+  const {data,error}=await db.from("customers").delete().eq("id",id).select("id");
+  if(error){alert("Could not remove customer: "+error.message);return}
+  if(!data?.length){alert("Customer was not removed. Your account may not have permission to delete this record.");return}
+  if(selectedCustomer?.id===id){selectedCustomer=null;$("customerDetail").classList.add("hidden");$("customerEditor").classList.add("hidden")}
+  await loadCustomers();
+  if(typeof loadDashboard==="function")await loadDashboard();
+}
 async function loadCustomers(){
   const box=$("customerList");box.innerHTML="<p class='muted'>Loading customer records…</p>";
   const {data,error}=await searchCustomers($("customerSearch").value.trim(),$("venueFilter").value);
   if(error){box.textContent=error.message;return}
   if(!data?.length){box.innerHTML="<div class='empty'>No matching customers. Register a new customer if this is their first visit.</div>";return}
-  box.innerHTML=`<table><thead><tr><th>Customer ID</th><th>Customer</th><th>Club</th><th>Category</th><th>Nationality</th><th></th></tr></thead><tbody>${data.map(customerMarkup).join("")}</tbody></table>`;
+  box.innerHTML=`<table><thead><tr><th>Customer ID</th><th>Customer</th><th>Club</th><th>Category</th><th>Nationality</th><th>Profile</th><th>Remove</th></tr></thead><tbody>${data.map(customerMarkup).join("")}</tbody></table>`;
   box.querySelectorAll("[data-customer]").forEach(b=>b.addEventListener("click",()=>openCustomer(b.dataset.customer)));
+  box.querySelectorAll("[data-remove-customer]").forEach(b=>b.addEventListener("click",()=>removeCustomer(b.dataset.removeCustomer)));
 }
 $("customerSearch").addEventListener("input",loadCustomers);$("venueFilter").addEventListener("change",loadCustomers);
 $("showCustomerForm").addEventListener("click",()=>{resetCustomerForm();$("customerEditor").classList.remove("hidden");$("customerDetail").classList.add("hidden")});
