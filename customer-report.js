@@ -101,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderRows("crClub",tally(rows,"venue","Not specified"),rows.length);
     renderRows("crCategory",tally(rows,"customer_category","Not specified"),rows.length);
     renderRows("crNationality",tally(rows,"nationality","Not specified"),rows.length);
-    renderRows("crSource",tally(rows,"source","Not specified"),rows.length);
+    renderRows("crSource",tally(rows,"customer_source","Not specified"),rows.length);
     renderRows("crPr",tally(rows,"assigned_pr","Not assigned"),rows.length);
     const months = new Map();
     rows.forEach(r=>{const m=String(r.created_at||"").slice(0,7)||"Unknown";months.set(m,(months.get(m)||0)+1)});
